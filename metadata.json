@@ -1,0 +1,6 @@
+{
+  "name": "Just Smile Dental & ENT Specialities",
+  "description": "Public clinic website, 14-day IST appointment booking, self-service cancellation, and PIN-protected Staff Portal for Just Smile Dental & ENT Specialities in Madipakkam, Chennai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
