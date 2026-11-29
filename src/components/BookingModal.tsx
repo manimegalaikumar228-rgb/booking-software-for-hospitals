@@ -781,7 +781,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <div className="pt-1 space-y-2.5">
                   <button
                     type="submit"
-                    disabled={submitting || !selectedStartISO}
+                    disabled={submitting || loadingSlots || Boolean(slotsError) || !selectedStartISO}
                     className="w-full h-11 px-4 text-sm font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white transition-colors cursor-pointer"
                   >
                     {submitting ? 'Confirming Appointment...' : 'Confirm Appointment'}

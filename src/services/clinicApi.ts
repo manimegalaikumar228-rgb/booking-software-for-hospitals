@@ -253,40 +253,70 @@ async function liveGet<T>(params: Record<string, string>): Promise<T> {
   const url = new URL(cfg.appsScriptUrl);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
-  const response = await fetch(url.toString(), {
-    method: 'GET',
-    redirect: 'follow',
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+    });
+  } catch {
+    throw new Error(
+      'Unable to load live clinic calendar. If you manage this site, ensure the Google Apps Script Web App is deployed with "Who has access: Anyone" (otherwise Google redirects to a sign-in page). Patients may call +91 63851 23587.'
+    );
+  }
 
   if (!response.ok) {
     throw new Error(`Clinic backend returned status ${response.status}.`);
   }
 
-  const data = await response.json();
+  let data: Record<string, unknown>;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      'Clinic backend returned an HTML page instead of booking data. Set Google Apps Script Web App "Who has access" to "Anyone" and redeploy.'
+    );
+  }
+
   if (!data || data.ok === false) {
-    throw new Error(data?.error || 'Request to clinic backend failed.');
+    throw new Error(String(data?.error || 'Request to clinic backend failed.'));
   }
   return data as T;
 }
 
 async function livePost<T>(payload: Record<string, unknown>): Promise<T> {
   const cfg = getRuntimeConfig();
-  const response = await fetch(cfg.appsScriptUrl, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify(payload),
-  });
+  let response: Response;
+  try {
+    response = await fetch(cfg.appsScriptUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      'Unable to reach the live clinic booking server. Ensure the Google Apps Script Web App has "Who has access: Anyone", or call +91 63851 23587 to book.'
+    );
+  }
 
   if (!response.ok) {
     throw new Error(`Clinic backend returned status ${response.status}.`);
   }
 
-  const data = await response.json();
+  let data: Record<string, unknown>;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      'Clinic backend returned HTML instead of JSON. Set Google Apps Script Web App "Who has access" to "Anyone" and redeploy.'
+    );
+  }
+
   if (!data || data.ok === false) {
-    throw new Error(data?.error || 'Action failed on clinic backend.');
+    throw new Error(String(data?.error || 'Action failed on clinic backend.'));
   }
   return data as T;
 }

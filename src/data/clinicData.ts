@@ -13,7 +13,9 @@ export const CLINIC_INFO = {
   shortName: 'Just Smile',
   phoneDisplay: '+91 63851 23587',
   phoneHref: 'tel:+916385123587',
-  adminEmail: 'manimegalaicreates@gmail.com',
+  adminEmail: 'manitest228@gmail.com',
+  doctorNotificationEmail: 'manimegalaik822@gmail.com',
+  liveSiteUrl: 'https://booking-software-for-hospitals.manimegalaikumar228.workers.dev',
   demoPin: '1234',
   address:
     '1A, 1st Floor, Kanmani Complex, Medavakkam Main Road, Opp. Latha Supermarket, Near Ganesh Mahal, Madipakkam, Chennai, Tamil Nadu 600091',

@@ -8,12 +8,15 @@ import {
   Copy,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Globe,
   RefreshCw,
   RotateCcw,
   Wifi,
   X,
 } from 'lucide-react';
+import { CLINIC_INFO } from '../data/clinicData';
 import {
   clearRuntimeConfigOverride,
   getConfigSource,
@@ -23,7 +26,7 @@ import {
   testAppsScriptConnection,
   type RuntimeConfigSource,
 } from '../services/clinicApi';
-import { generateConfiguredCodeGs } from '../utils/appsScriptTemplate';
+import { CODE_GS_VERSION, generateConfiguredCodeGs } from '../utils/appsScriptTemplate';
 
 interface StaffBackendModalProps {
   open: boolean;
@@ -69,12 +72,12 @@ const CLOUDFLARE_FIXES = [
 ];
 
 const APPS_SCRIPT_STEPS = [
-  'Create a new Google Sheet named "Just Smile Clinic" in your clinic Google account.',
-  'Click Extensions -> Apps Script in the top menu, delete any default code, and paste your copied Code.gs script.',
-  'Click Save (Ctrl+S), choose "setupSheets" in the function dropdown, and click Run once (approve Google permissions when prompted).',
-  'Click Deploy -> New deployment -> click the gear icon -> select Web app.',
-  'Set "Execute as" to "Me" and "Who has access" to "Anyone", then click Deploy.',
-  'Copy the Web app URL ending in /exec, paste it into "Connection & Test" to verify, and add it as VITE_APPS_SCRIPT_URL in Vercel or Netlify.',
+  `Sign in to Google as the clinic account (${CLINIC_INFO.adminEmail}) and create or open your Google Sheet named "Just Smile Clinic".`,
+  `In Google Calendar under ${CLINIC_INFO.doctorNotificationEmail}, share the doctor calendar with ${CLINIC_INFO.adminEmail} using "Make changes to events" permission (and accept/add it in ${CLINIC_INFO.adminEmail}).`,
+  'In the Google Sheet, click Extensions -> Apps Script, replace all code with your copied Code.gs script, and click Save (Ctrl+S).',
+  'Choose "setupSheets" in the function dropdown and click Run once (approve Sheets, Calendar, and Gmail permissions). Then run "testCalendarSync" to verify calendar access.',
+  'Click Deploy -> New deployment (or Manage deployments -> Edit -> New version) -> Web app -> Execute as: Me -> Who has access: Anyone -> Deploy.',
+  'Copy the Web app URL ending in /exec, verify it in "Connection & Test", and save it as VITE_APPS_SCRIPT_URL in Cloudflare Environment Variables.',
 ];
 
 function loadChecklist(): Record<string, boolean> {
@@ -115,25 +118,29 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Transient Code.gs generator inputs (never saved to localStorage)
-  const [siteUrl, setSiteUrl] = useState('https://justsmilemadipakkam.in');
+  // Pre-configured Code.gs generator inputs (PIN stays transient and is cleared on close)
+  const [siteUrl, setSiteUrl] = useState(CLINIC_INFO.liveSiteUrl);
   const [adminPin, setAdminPin] = useState('');
-  const [drPremEmail, setDrPremEmail] = useState('');
-  const [drPremCalId, setDrPremCalId] = useState('primary');
-  const [drRamyaEmail, setDrRamyaEmail] = useState('');
-  const [drRamyaCalId, setDrRamyaCalId] = useState('primary');
+  const [drPremEmail, setDrPremEmail] = useState(CLINIC_INFO.doctorNotificationEmail);
+  const [drPremCalId, setDrPremCalId] = useState(CLINIC_INFO.doctorNotificationEmail);
+  const [drRamyaEmail, setDrRamyaEmail] = useState(CLINIC_INFO.doctorNotificationEmail);
+  const [drRamyaCalId, setDrRamyaCalId] = useState(CLINIC_INFO.doctorNotificationEmail);
   const [copiedCodeGs, setCopiedCodeGs] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>(() => loadChecklist());
   const [copiedEnv, setCopiedEnv] = useState(false);
 
   useEffect(() => {
     if (!open) {
-      // Clear sensitive transient Code.gs values when dialog closes
+      // Clear sensitive transient PIN when dialog closes
       setAdminPin('');
-      setDrPremEmail('');
-      setDrRamyaEmail('');
+      setDrPremEmail(CLINIC_INFO.doctorNotificationEmail);
+      setDrPremCalId(CLINIC_INFO.doctorNotificationEmail);
+      setDrRamyaEmail(CLINIC_INFO.doctorNotificationEmail);
+      setDrRamyaCalId(CLINIC_INFO.doctorNotificationEmail);
       setCopiedCodeGs(false);
+      setShowPreview(false);
       return;
     }
     const cfg = getRuntimeConfig();
@@ -491,10 +498,29 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
 
           {activeTab === 'apps_script' && (
             <div className="p-6 space-y-5">
+              <div className="p-3.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/70 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-teal-900 dark:text-teal-200">
+                    Code.gs {CODE_GS_VERSION} - Calendar Sync &amp; Clinic Reconfig
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                    Includes setupSheets + testCalendarSync
+                  </span>
+                </div>
+                <p className="text-teal-900/90 dark:text-teal-200/90 leading-relaxed">
+                  Clinic Account (Apps Script host):{' '}
+                  <code className="font-mono font-semibold">{CLINIC_INFO.adminEmail}</code>{' '}
+                  -&gt; Doctor Calendar &amp; Emails:{' '}
+                  <code className="font-mono font-semibold">
+                    {CLINIC_INFO.doctorNotificationEmail}
+                  </code>
+                </p>
+              </div>
+
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                Fill in your real clinic details below to generate your ready-to-paste{' '}
-                <code className="font-mono font-semibold">Code.gs</code> script. Values typed here
-                stay strictly in your browser and are cleared when you close this window.
+                Verify your clinic details below, enter your Staff Portal PIN, and copy your
+                ready-to-paste <code className="font-mono font-semibold">Code.gs</code> script.
+                Your PIN stays strictly in this browser tab and clears when you close this window.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -578,11 +604,14 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
               </div>
 
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Calendar ID tip: Leave as <code className="font-mono">primary</code> to use the
-                clinic Google account&apos;s main calendar. To book onto a doctor&apos;s personal
-                Google Calendar, ask them to share their calendar with &quot;Make changes to
-                events&quot; permission and paste their Calendar ID from Google Calendar -&gt;
-                Settings -&gt; Integrate calendar.
+                Calendar setup: Run <code className="font-mono">Code.gs</code> inside the clinic
+                account (<code className="font-mono">{CLINIC_INFO.adminEmail}</code>). Share the
+                doctor calendar from{' '}
+                <code className="font-mono">{CLINIC_INFO.doctorNotificationEmail}</code> to{' '}
+                <code className="font-mono">{CLINIC_INFO.adminEmail}</code> with &quot;Make changes
+                to events&quot; permission so appointments write directly onto it (if not shared
+                yet, <code className="font-mono">Code.gs</code> automatically books on the clinic
+                default calendar and sends a calendar invite to the doctor email).
               </p>
 
               {pinWarning && (
@@ -621,7 +650,36 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
                   <Download className="w-3.5 h-3.5" />
                   Download Code.gs
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPreview((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 h-10 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  {showPreview ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      Hide Preview
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      Preview Script ({CODE_GS_VERSION})
+                    </>
+                  )}
+                </button>
               </div>
+
+              {showPreview && (
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
+                  <div className="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
+                    <span>Code.gs ({CODE_GS_VERSION})</span>
+                    <span>Contains setupSheets() &amp; testCalendarSync()</span>
+                  </div>
+                  <pre className="p-3.5 max-h-64 overflow-auto text-[11px] font-mono leading-relaxed text-slate-200">
+                    {buildCodeGsText()}
+                  </pre>
+                </div>
+              )}
 
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
                 <h3 className="text-xs font-bold text-slate-900 dark:text-white">

@@ -1,3 +1,5 @@
+export const CODE_GS_VERSION = 'v2.2';
+
 export interface CodeGsConfigOptions {
   siteUrl: string;
   adminPin: string;
@@ -20,20 +22,28 @@ function escapeSingleQuotedJs(val: string): string {
  */
 export function generateConfiguredCodeGs(opts: CodeGsConfigOptions): string {
   const siteUrl = escapeSingleQuotedJs(
-    opts.siteUrl.trim().replace(/\/+$/, '') || 'https://your-clinic-domain.in'
+    opts.siteUrl.trim().replace(/\/+$/, '') ||
+      'https://booking-software-for-hospitals.manimegalaikumar228.workers.dev'
   );
   const adminPin = escapeSingleQuotedJs(opts.adminPin.trim() || '1234');
   const drPremEmail = escapeSingleQuotedJs(
-    opts.drPremEmail.trim() || 'DR_PREM_EMAIL@example.com'
+    opts.drPremEmail.trim() || 'manimegalaik822@gmail.com'
   );
-  const drPremCalendarId = escapeSingleQuotedJs(opts.drPremCalendarId.trim() || 'primary');
+  const drPremCalendarId = escapeSingleQuotedJs(
+    opts.drPremCalendarId.trim() || 'manimegalaik822@gmail.com'
+  );
   const drRamyaEmail = escapeSingleQuotedJs(
-    opts.drRamyaEmail.trim() || 'DR_RAMYA_EMAIL@example.com'
+    opts.drRamyaEmail.trim() || 'manimegalaik822@gmail.com'
   );
-  const drRamyaCalendarId = escapeSingleQuotedJs(opts.drRamyaCalendarId.trim() || 'primary');
+  const drRamyaCalendarId = escapeSingleQuotedJs(
+    opts.drRamyaCalendarId.trim() || 'manimegalaik822@gmail.com'
+  );
 
   return `/**
- * Just Smile Dental & ENT Specialities - Google Apps Script Backend
+ * Just Smile Dental & ENT Specialities - Google Apps Script Backend (${CODE_GS_VERSION})
+ * Clinic Google Account (runs this script): manitest228@gmail.com
+ * Doctor Calendar & Notification Email: ${drPremEmail}
+ * Functions to run in Apps Script: setupSheets, testCalendarSync
  * Sheets required: "Appointments", "Closures" (auto-created by setupSheets())
  */
 
@@ -87,12 +97,36 @@ const CLOSURE_HEADERS = [
 ];
 
 /**
- * Run once manually from the Apps Script editor to initialize tabs and headers.
+ * Run once manually from the Apps Script editor to initialize tabs, headers,
+ * and approve Google Sheets + Google Calendar + Gmail permissions.
  */
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(ss, SHEET_APPOINTMENTS, APPOINTMENT_HEADERS);
   ensureSheet_(ss, SHEET_CLOSURES, CLOSURE_HEADERS);
+  const defaultCal = CalendarApp.getDefaultCalendar();
+  Logger.log('Sheets ready. Default clinic calendar: ' + (defaultCal ? defaultCal.getName() : 'none'));
+}
+
+/**
+ * Optional diagnostic: run manually in Apps Script to verify both doctors' calendars.
+ */
+function testCalendarSync() {
+  Object.keys(CONFIG.DOCTORS).forEach(function (docName) {
+    const res = resolveDoctorCalendar_(docName);
+    const docCfg = CONFIG.DOCTORS[docName];
+    Logger.log(
+      docName +
+        ' -> calendarId="' +
+        docCfg.calendarId +
+        '" | resolved="' +
+        (res.cal ? res.cal.getName() : 'NONE') +
+        '" | fallbackToDefault=' +
+        res.isFallback +
+        ' | emailInvite=' +
+        (isRealEmail_(docCfg.email) ? docCfg.email : 'none')
+    );
+  });
 }
 
 function ensureSheet_(ss, name, headers) {
@@ -403,28 +437,64 @@ function editBooking_(payload) {
   const updatedName = payload.patientName || current.PatientName;
   const updatedDoctor = payload.doctor || current.Doctor;
   const updatedStart = payload.startISO || current.StartISO;
+  const updatedArea = payload.area !== undefined ? payload.area : current.Area;
+  const updatedType = payload.consultationType || current.ConsultationType;
+  const updatedPatientStatus = payload.patientStatus || current.PatientStatus;
+  const updatedSymptoms = payload.symptoms !== undefined ? payload.symptoms : current.Symptoms;
+  const updatedStatus = payload.status || current.Status;
+
+  const startDate = new Date(updatedStart);
+  const normalizedStartISO = isNaN(startDate.getTime()) ? updatedStart : startDate.toISOString();
   const updatedWa = buildWhatsAppLink_(
     updatedPhone,
     updatedName,
     updatedDoctor,
-    formatIST_(new Date(updatedStart))
+    formatIST_(isNaN(startDate.getTime()) ? new Date(current.StartISO) : startDate)
   );
+
+  let updatedCalEventId = current.CalendarEventId || '';
+  const slotOrDetailsChanged =
+    String(updatedDoctor) !== String(current.Doctor) ||
+    String(normalizedStartISO) !== String(new Date(current.StartISO).toISOString()) ||
+    String(updatedName) !== String(current.PatientName) ||
+    String(updatedType) !== String(current.ConsultationType) ||
+    String(updatedSymptoms) !== String(current.Symptoms);
+
+  if (updatedStatus === 'Cancelled') {
+    deleteCalendarEvent_(current.Doctor, current.CalendarEventId);
+    updatedCalEventId = '';
+  } else if (!isNaN(startDate.getTime()) && (slotOrDetailsChanged || !updatedCalEventId)) {
+    if (current.CalendarEventId) {
+      deleteCalendarEvent_(current.Doctor, current.CalendarEventId);
+    }
+    const endDate = new Date(startDate.getTime() + CONFIG.SLOT_DURATION_MINS * 60 * 1000);
+    updatedCalEventId = createCalendarEvent_(updatedDoctor, startDate, endDate, {
+      bookingId: current.ID,
+      patientName: updatedName,
+      phone: updatedPhone,
+      area: updatedArea,
+      consultationType: updatedType,
+      patientStatus: updatedPatientStatus,
+      symptoms: updatedSymptoms,
+      waLink: updatedWa,
+    });
+  }
 
   const rowValues = [
     current.ID,
     current.CreatedAt,
     updatedDoctor,
-    updatedStart,
+    normalizedStartISO,
     updatedName,
     updatedPhone,
-    payload.area !== undefined ? payload.area : current.Area,
-    payload.consultationType || current.ConsultationType,
-    payload.patientStatus || current.PatientStatus,
-    payload.symptoms !== undefined ? payload.symptoms : current.Symptoms,
+    updatedArea,
+    updatedType,
+    updatedPatientStatus,
+    updatedSymptoms,
     current.Consent,
-    payload.status || current.Status,
+    updatedStatus,
     current.CancelCode,
-    current.CalendarEventId,
+    updatedCalEventId,
     updatedWa,
   ];
 
@@ -471,39 +541,110 @@ function removeClosure_(id) {
   return { ok: true, id };
 }
 
-function createCalendarEvent_(doctor, startTime, endTime, info) {
-  try {
-    const docCfg = CONFIG.DOCTORS[doctor];
-    const cal = CalendarApp.getCalendarById(docCfg.calendarId);
-    if (!cal) return '';
+function isRealEmail_(email) {
+  const clean = String(email || '').trim();
+  return clean.indexOf('@') !== -1 && clean.indexOf('@example.com') === -1;
+}
 
-    const title = info.patientName + ' (' + info.consultationType + ') - ' + info.bookingId;
-    const description = [
-      'Booking ID: ' + info.bookingId,
-      'Patient: ' + info.patientName + ' (' + info.patientStatus + ')',
-      'Phone: +' + info.phone,
-      'Area: ' + info.area,
-      'Visit Type: ' + info.consultationType,
-      'Symptoms: ' + (info.symptoms || 'Not provided'),
-      '',
-      'Contact via WhatsApp: ' + info.waLink,
-    ].join('\\n');
+function resolveDoctorCalendar_(doctor) {
+  const docCfg = CONFIG.DOCTORS[doctor];
+  const rawId = docCfg ? String(docCfg.calendarId || '').trim() : '';
+  const defaultCal = CalendarApp.getDefaultCalendar();
 
-    const event = cal.createEvent(title, startTime, endTime, { description: description });
-    return event.getId();
-  } catch (err) {
-    Logger.log('Calendar create failed: ' + err);
-    return '';
+  // CalendarApp.getCalendarById('primary') returns null in Apps Script;
+  // always use CalendarApp.getDefaultCalendar() for 'primary' or blank IDs.
+  if (!rawId || rawId.toLowerCase() === 'primary') {
+    return { cal: defaultCal, isDefault: true, isFallback: false };
   }
+
+  try {
+    const directCal = CalendarApp.getCalendarById(rawId);
+    if (directCal) {
+      return { cal: directCal, isDefault: false, isFallback: false };
+    }
+  } catch (err) {
+    Logger.log('Could not open calendarId "' + rawId + '": ' + err);
+  }
+
+  // Fallback to default clinic calendar (and invite doctor via email) if shared calendar is not accessible yet
+  return { cal: defaultCal, isDefault: true, isFallback: true };
+}
+
+function createCalendarEvent_(doctor, startTime, endTime, info) {
+  const docCfg = CONFIG.DOCTORS[doctor];
+  if (!docCfg) return '';
+
+  const title = info.patientName + ' (' + info.consultationType + ') - ' + info.bookingId;
+  const description = [
+    'Doctor: ' + doctor,
+    'Booking ID: ' + info.bookingId,
+    'Patient: ' + info.patientName + ' (' + info.patientStatus + ')',
+    'Phone: +' + info.phone,
+    'Area: ' + info.area,
+    'Visit Type: ' + info.consultationType,
+    'Symptoms: ' + (info.symptoms || 'Not provided'),
+    '',
+    'Contact via WhatsApp: ' + info.waLink,
+  ].join('\\n');
+
+  const resolved = resolveDoctorCalendar_(doctor);
+  const doctorEmail = isRealEmail_(docCfg.email) ? String(docCfg.email).trim() : '';
+
+  const buildOptions = function (includeDoctorGuest) {
+    const opts = { description: description };
+    if (includeDoctorGuest && doctorEmail) {
+      opts.guests = doctorEmail;
+      opts.sendInvites = true;
+    }
+    return opts;
+  };
+
+  try {
+    if (resolved.cal) {
+      // When booking on the clinic's default calendar (or fallback), invite the doctor's Gmail
+      // so the appointment also appears directly on the doctor's personal Google Calendar.
+      const event = resolved.cal.createEvent(
+        title,
+        startTime,
+        endTime,
+        buildOptions(resolved.isDefault)
+      );
+      return event.getId();
+    }
+  } catch (err) {
+    Logger.log('Direct calendar create failed for ' + doctor + ': ' + err);
+    // If direct write failed (e.g. doctor shared read-only), fall back to clinic default calendar + invite
+    try {
+      const defaultCal = CalendarApp.getDefaultCalendar();
+      if (defaultCal) {
+        const fallbackEvent = defaultCal.createEvent(title, startTime, endTime, buildOptions(true));
+        return fallbackEvent.getId();
+      }
+    } catch (fallbackErr) {
+      Logger.log('Fallback calendar create failed: ' + fallbackErr);
+    }
+  }
+
+  return '';
 }
 
 function deleteCalendarEvent_(doctor, eventId) {
   if (!eventId || !CONFIG.DOCTORS[doctor]) return;
   try {
-    const cal = CalendarApp.getCalendarById(CONFIG.DOCTORS[doctor].calendarId);
-    if (!cal) return;
-    const ev = cal.getEventById(eventId);
-    if (ev) ev.deleteEvent();
+    const resolved = resolveDoctorCalendar_(doctor);
+    if (resolved.cal) {
+      const ev = resolved.cal.getEventById(eventId);
+      if (ev) {
+        ev.deleteEvent();
+        return;
+      }
+    }
+    // Also check default clinic calendar in case event was created via fallback
+    const defaultCal = CalendarApp.getDefaultCalendar();
+    if (defaultCal) {
+      const fallbackEv = defaultCal.getEventById(eventId);
+      if (fallbackEv) fallbackEv.deleteEvent();
+    }
   } catch (err) {
     Logger.log('Calendar delete failed: ' + err);
   }
