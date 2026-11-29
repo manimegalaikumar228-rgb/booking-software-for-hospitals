@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -144,14 +144,30 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
 
   const cfg = getRuntimeConfig();
 
+  // Keep local state in sync if parent App.tsx passes updated initial props
+  useEffect(() => {
+    console.log('[StaffPortal] initialAppointments prop received:', {
+      propCount: Array.isArray(initialAppointments) ? initialAppointments.length : 'invalid',
+      closureCount: Array.isArray(initialClosures) ? initialClosures.length : 'invalid',
+      mode: cfg.mode,
+    });
+    setAppointments(Array.isArray(initialAppointments) ? initialAppointments : []);
+    setClosures(Array.isArray(initialClosures) ? initialClosures : []);
+  }, [initialAppointments, initialClosures]);
+
   const reloadData = async () => {
     setRefreshing(true);
     setPortalError(null);
     try {
       const data = await fetchAdminData(pin);
+      console.log('[StaffPortal] reloadData fetched:', {
+        appointmentCount: data.appointments.length,
+        closureCount: data.closures.length,
+      });
       setAppointments(data.appointments);
       setClosures(data.closures);
     } catch (err: unknown) {
+      console.error('[StaffPortal] reloadData failed:', err);
       setPortalError(err instanceof Error ? err.message : 'Unable to refresh clinic data.');
     } finally {
       setRefreshing(false);
@@ -308,8 +324,29 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
         }
         return true;
       })
-      .sort((a, b) => new Date(b.StartISO).getTime() - new Date(a.StartISO).getTime());
+      .sort((a, b) => {
+        const msA = new Date(a.StartISO).getTime();
+        const msB = new Date(b.StartISO).getTime();
+        return (Number.isFinite(msB) ? msB : 0) - (Number.isFinite(msA) ? msA : 0);
+      });
   }, [appointments, doctorFilter, statusFilter, dateShortcut, searchQuery]);
+
+  useEffect(() => {
+    console.log('[StaffPortal] render state:', {
+      activeTab,
+      totalAppointments: appointments.length,
+      filteredCount: filteredAppointments.length,
+      filters: { doctorFilter, statusFilter, dateShortcut, searchQuery },
+    });
+  }, [
+    activeTab,
+    appointments.length,
+    filteredAppointments.length,
+    doctorFilter,
+    statusFilter,
+    dateShortcut,
+    searchQuery,
+  ]);
 
   /* ============================================================================
    * APPOINTMENT ACTIONS
@@ -984,11 +1021,11 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {filteredAppointments.map((appt) => {
+                      {filteredAppointments.map((appt, rowIdx) => {
                         const busy = actionBusyId === appt.ID;
                         return (
                           <tr
-                            key={appt.ID}
+                            key={appt.ID || `${appt.StartISO}-${rowIdx}`}
                             className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 align-top"
                           >
                             <td className="py-3.5 px-4 whitespace-nowrap">

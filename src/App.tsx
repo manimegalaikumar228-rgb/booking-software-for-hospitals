@@ -131,6 +131,18 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
         onBackToSite={() => navigateHash('')}
         onAuthenticated={(verifiedPin, data) => {
+          console.log('[App] Staff authenticated, passing data to StaffPortal:', {
+            appointmentCount: Array.isArray(data?.appointments) ? data.appointments.length : 'invalid',
+            closureCount: Array.isArray(data?.closures) ? data.closures.length : 'invalid',
+            sampleAppointment: data?.appointments?.[0]
+              ? {
+                  id: data.appointments[0].ID,
+                  doctor: data.appointments[0].Doctor,
+                  status: data.appointments[0].Status,
+                  phoneType: typeof data.appointments[0].Phone,
+                }
+              : null,
+          });
           setStaffPin(verifiedPin);
           setStaffInitialData(data);
         }}
