@@ -20,7 +20,7 @@ Follow these steps to publish your clinic website for free on **Cloudflare Pages
 
 ## Step 2: Push Your Project to GitHub (Important: Do Not Commit `bun.lock`)
 
-1. Push all project files to your GitHub repository (including `.nvmrc`, `.node-version`, `wrangler.jsonc`, `public/_redirects`, `public/_headers`, `package.json`, `index.html`, `public/`, and `src/`).
+1. Push all project files to your GitHub repository (including `.nvmrc`, `.node-version`, `wrangler.jsonc`, `public/_headers`, `package.json`, `index.html`, `public/`, and `src/`).
 2. **Important:** `.gitignore` now ignores `bun.lock`. If `bun.lock` was already pushed to GitHub earlier, delete `bun.lock` from your GitHub repository so Cloudflare Pages uses `npm install` on Node 22 instead of an older bundled Bun version.
 
 ---
@@ -67,4 +67,4 @@ Because both your hosting and domain are on Cloudflare:
 - **Error: Missing entry-point / Wrangler deploy failure on Workers:**
   Make sure `wrangler.jsonc` is in your repo root, and set the deploy command to `npx wrangler deploy` (or use the **Pages** tab with build command `npm run build` and output directory `dist`).
 - **404 on refresh or missing logo/images:**
-  Confirm **Build output directory** is set strictly to `dist` (not `build`), and confirm `public/_redirects` and `public/assets/` were committed to GitHub.
+  Confirm **Build output directory** is set strictly to `dist` (not `build`), confirm `wrangler.jsonc` has `"not_found_handling": "single-page-application"`, and confirm `public/assets/` was committed to GitHub. Do not add a catch-all `/* /index.html 200` rule in `public/_redirects`, as Cloudflare rejects it with error `100324`.

@@ -44,28 +44,28 @@ const LAUNCH_STEPS = [
   },
   {
     id: 'git_push',
-    title: '2. Push to GitHub without bun.lock',
+    title: '2. Push to GitHub cleanly',
     detail:
-      'Push your repo including .nvmrc, .node-version, wrangler.jsonc, public/_redirects, and public/_headers. If bun.lock was previously committed to GitHub, delete it from GitHub so Cloudflare installs cleanly with npm on Node 22.',
+      'Push your repo including .nvmrc, .node-version, wrangler.jsonc, and public/_headers. Do not add a catch-all /* /index.html 200 rule in public/_redirects because wrangler.jsonc handles SPA routing natively.',
   },
   {
     id: 'cloudflare_build',
-    title: '3. Set Cloudflare Pages build & 3 env vars',
+    title: '3. Set Cloudflare build & 3 env vars',
     detail:
-      'Set Build command to "npm run build" and Build output directory to "dist". Under Settings -> Environment variables, add NODE_VERSION=22, VITE_APP_MODE=live, and VITE_APPS_SCRIPT_URL (skip GEMINI_API_KEY and APP_URL), then Clear cache and retry deployment.',
+      'Set Build command to "npm run build" and Build output directory to "dist". Under Settings -> Environment variables, add NODE_VERSION=22, VITE_APP_MODE=live, and VITE_APPS_SCRIPT_URL (skip GEMINI_API_KEY and APP_URL), then retry deployment.',
   },
   {
     id: 'cloudflare_domain',
     title: '4. Attach your Cloudflare custom domain',
     detail:
-      'Open your Cloudflare Pages project -> Custom domains -> Set up a custom domain. Because your domain is already on Cloudflare, DNS CNAME and free HTTPS SSL are configured automatically.',
+      'Open your Cloudflare project -> Settings -> Domains & Routes -> Add custom domain. Because your domain is already on Cloudflare, DNS and free HTTPS SSL are configured automatically.',
   },
 ];
 
 const CLOUDFLARE_FIXES = [
-  'Node 18 / Vite 8 build crash: Add NODE_VERSION=22 in Cloudflare Settings -> Environment variables, then click Deployments -> ... -> Clear cache and retry deployment.',
-  'Bun lockfile parse error: Delete bun.lock from your GitHub repo so Cloudflare runs npm install on Node 22 cleanly.',
-  'Workers vs Pages import: This project includes both public/_redirects (Pages) and wrangler.jsonc (Workers Static Assets pointing to ./dist).',
+  'Redirect loop error [code: 100324]: Ensure public/_redirects is deleted; wrangler.jsonc already handles SPA fallback via not_found_handling.',
+  'Node 18 / Vite 8 build crash: Add NODE_VERSION=22 in Cloudflare Settings -> Environment variables, then Clear cache and retry deployment.',
+  'Worker name warning: wrangler.jsonc matches your Cloudflare Worker name (booking-software-for-hospitals) and serves ./dist automatically.',
 ];
 
 const APPS_SCRIPT_STEPS = [
