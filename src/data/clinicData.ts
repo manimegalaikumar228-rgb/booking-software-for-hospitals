@@ -15,6 +15,10 @@ export const CLINIC_INFO = {
   phoneHref: 'tel:+916385123587',
   adminEmail: 'manitest228@gmail.com',
   doctorNotificationEmail: 'manimegalaik822@gmail.com',
+  drPremCalendarId:
+    'e143c58fe2a1005f87402c0abca061839eb91e3ccd2a8e06f816ca4911a08cc9@group.calendar.google.com',
+  drRamyaCalendarId:
+    'f433bf7f02a7894fcc28fa67958d3f9c63a33c9df1ced95cdb608d3cb98dcf5f@group.calendar.google.com',
   liveSiteUrl: 'https://booking-software-for-hospitals.manimegalaikumar228.workers.dev',
   demoPin: '1234',
   address:

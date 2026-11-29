@@ -1,4 +1,4 @@
-export const CODE_GS_VERSION = 'v2.2';
+export const CODE_GS_VERSION = 'v2.3';
 
 export interface CodeGsConfigOptions {
   siteUrl: string;
@@ -30,13 +30,15 @@ export function generateConfiguredCodeGs(opts: CodeGsConfigOptions): string {
     opts.drPremEmail.trim() || 'manimegalaik822@gmail.com'
   );
   const drPremCalendarId = escapeSingleQuotedJs(
-    opts.drPremCalendarId.trim() || 'manimegalaik822@gmail.com'
+    opts.drPremCalendarId.trim() ||
+      'e143c58fe2a1005f87402c0abca061839eb91e3ccd2a8e06f816ca4911a08cc9@group.calendar.google.com'
   );
   const drRamyaEmail = escapeSingleQuotedJs(
     opts.drRamyaEmail.trim() || 'manimegalaik822@gmail.com'
   );
   const drRamyaCalendarId = escapeSingleQuotedJs(
-    opts.drRamyaCalendarId.trim() || 'manimegalaik822@gmail.com'
+    opts.drRamyaCalendarId.trim() ||
+      'f433bf7f02a7894fcc28fa67958d3f9c63a33c9df1ced95cdb608d3cb98dcf5f@group.calendar.google.com'
   );
 
   return `/**
@@ -109,12 +111,25 @@ function setupSheets() {
 }
 
 /**
- * Optional diagnostic: run manually in Apps Script to verify both doctors' calendars.
+ * Diagnostic: run manually in Apps Script to verify read AND write access on both doctors' calendars.
+ * Creates and immediately deletes a 1-minute temporary test event on each resolved calendar.
  */
 function testCalendarSync() {
   Object.keys(CONFIG.DOCTORS).forEach(function (docName) {
     const res = resolveDoctorCalendar_(docName);
     const docCfg = CONFIG.DOCTORS[docName];
+    let writeStatus = 'SKIPPED';
+    if (res.cal) {
+      try {
+        const testStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const testEnd = new Date(testStart.getTime() + 60 * 1000);
+        const ev = res.cal.createEvent('[Test Sync - Safe to Delete]', testStart, testEnd);
+        ev.deleteEvent();
+        writeStatus = 'WRITE_OK';
+      } catch (writeErr) {
+        writeStatus = 'WRITE_DENIED (' + writeErr + ') - will use clinic default calendar + invite fallback';
+      }
+    }
     Logger.log(
       docName +
         ' -> calendarId="' +
@@ -123,7 +138,9 @@ function testCalendarSync() {
         (res.cal ? res.cal.getName() : 'NONE') +
         '" | fallbackToDefault=' +
         res.isFallback +
-        ' | emailInvite=' +
+        ' | ' +
+        writeStatus +
+        ' | email=' +
         (isRealEmail_(docCfg.email) ? docCfg.email : 'none')
     );
   });
@@ -692,29 +709,37 @@ function sendDoctorBookingEmail_(doctor, info) {
       '</div>' +
     '</div>';
 
-  MailApp.sendEmail({
-    to: docCfg.email,
-    subject: subject,
-    body: plainBody,
-    htmlBody: htmlBody,
-  });
+  try {
+    MailApp.sendEmail({
+      to: docCfg.email,
+      subject: subject,
+      body: plainBody,
+      htmlBody: htmlBody,
+    });
+  } catch (err) {
+    Logger.log('Booking email failed for ' + doctor + ': ' + err);
+  }
 }
 
 function sendDoctorCancelEmail_(doctor, row, istFormatted) {
   const docCfg = CONFIG.DOCTORS[doctor];
   if (!docCfg || !docCfg.email || docCfg.email.indexOf('@example.com') !== -1) return;
 
-  MailApp.sendEmail({
-    to: docCfg.email,
-    subject: 'Cancelled by Patient (' + row.ID + '): ' + row.PatientName,
-    body:
-      row.PatientName +
-      ' cancelled their ' +
-      row.ConsultationType +
-      ' appointment scheduled for ' +
-      istFormatted +
-      ' IST. The slot has been reopened on Google Calendar.',
-  });
+  try {
+    MailApp.sendEmail({
+      to: docCfg.email,
+      subject: 'Cancelled by Patient (' + row.ID + '): ' + row.PatientName,
+      body:
+        row.PatientName +
+        ' cancelled their ' +
+        row.ConsultationType +
+        ' appointment scheduled for ' +
+        istFormatted +
+        ' IST. The slot has been reopened on Google Calendar.',
+    });
+  } catch (err) {
+    Logger.log('Cancel email failed for ' + doctor + ': ' + err);
+  }
 }
 
 function assertAdmin_(pin) {

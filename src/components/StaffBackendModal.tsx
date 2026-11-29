@@ -122,9 +122,9 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
   const [siteUrl, setSiteUrl] = useState(CLINIC_INFO.liveSiteUrl);
   const [adminPin, setAdminPin] = useState('');
   const [drPremEmail, setDrPremEmail] = useState(CLINIC_INFO.doctorNotificationEmail);
-  const [drPremCalId, setDrPremCalId] = useState(CLINIC_INFO.doctorNotificationEmail);
+  const [drPremCalId, setDrPremCalId] = useState(CLINIC_INFO.drPremCalendarId);
   const [drRamyaEmail, setDrRamyaEmail] = useState(CLINIC_INFO.doctorNotificationEmail);
-  const [drRamyaCalId, setDrRamyaCalId] = useState(CLINIC_INFO.doctorNotificationEmail);
+  const [drRamyaCalId, setDrRamyaCalId] = useState(CLINIC_INFO.drRamyaCalendarId);
   const [copiedCodeGs, setCopiedCodeGs] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -136,9 +136,9 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
       // Clear sensitive transient PIN when dialog closes
       setAdminPin('');
       setDrPremEmail(CLINIC_INFO.doctorNotificationEmail);
-      setDrPremCalId(CLINIC_INFO.doctorNotificationEmail);
+      setDrPremCalId(CLINIC_INFO.drPremCalendarId);
       setDrRamyaEmail(CLINIC_INFO.doctorNotificationEmail);
-      setDrRamyaCalId(CLINIC_INFO.doctorNotificationEmail);
+      setDrRamyaCalId(CLINIC_INFO.drRamyaCalendarId);
       setCopiedCodeGs(false);
       setShowPreview(false);
       return;
