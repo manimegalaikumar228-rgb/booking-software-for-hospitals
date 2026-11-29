@@ -92,13 +92,13 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
       setDoctor(appointment.Doctor);
       setDateStr(getISTDateString(new Date(appointment.StartISO)));
       setTime24(extractISTTime24(appointment.StartISO));
-      setPatientName(appointment.PatientName);
-      const rawPhone = String(appointment.Phone || '').replace(/\D/g, '');
+      setPatientName(String(appointment.PatientName ?? ''));
+      const rawPhone = String(appointment.Phone ?? '').replace(/\D/g, '');
       setPhone(rawPhone.length === 12 && rawPhone.startsWith('91') ? rawPhone.slice(2) : rawPhone);
-      setArea(appointment.Area);
+      setArea(String(appointment.Area ?? ''));
       setConsultationType(appointment.ConsultationType);
       setPatientStatus(appointment.PatientStatus);
-      setSymptoms(appointment.Symptoms || '');
+      setSymptoms(String(appointment.Symptoms ?? ''));
       setStatus(appointment.Status);
     } else {
       const today = getISTDateString();

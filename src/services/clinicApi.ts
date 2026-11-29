@@ -255,6 +255,59 @@ export function resetDemoData(): void {
  * Uses Content-Type: text/plain;charset=utf-8 to prevent browser CORS preflight.
  * ============================================================================ */
 
+function normalizeAppointment(raw: Record<string, unknown>): Appointment {
+  const doctorRaw = String(raw.Doctor ?? raw.doctor ?? '').trim();
+  const doctor: DoctorName =
+    doctorRaw === 'Dr. Ramya C.V.' ? 'Dr. Ramya C.V.' : 'Dr. M. Prem Kumar';
+
+  const statusRaw = String(raw.Status ?? raw.status ?? 'Scheduled').trim();
+  const validStatuses: AppointmentStatus[] = [
+    'Scheduled',
+    'Confirmed',
+    'Completed',
+    'No-Show',
+    'Cancelled',
+  ];
+  const status: AppointmentStatus = validStatuses.includes(statusRaw as AppointmentStatus)
+    ? (statusRaw as AppointmentStatus)
+    : 'Scheduled';
+
+  const typeRaw = String(raw.ConsultationType ?? raw.consultationType ?? 'In-Person').trim();
+  const consultationType =
+    typeRaw === 'WhatsApp Video' || typeRaw === 'Phone Call' ? typeRaw : 'In-Person';
+
+  const patientStatusRaw = String(raw.PatientStatus ?? raw.patientStatus ?? 'New').trim();
+  const patientStatus = patientStatusRaw === 'Returning' ? 'Returning' : 'New';
+
+  const phone = String(raw.Phone ?? raw.phone ?? '').trim();
+  const patientName = String(raw.PatientName ?? raw.patientName ?? '').trim();
+  const startISO = String(raw.StartISO ?? raw.startISO ?? '').trim();
+  const rawWa = String(raw.WhatsAppLink ?? raw.whatsAppLink ?? '').trim();
+  const whatsAppLink =
+    rawWa ||
+    (phone
+      ? buildWhatsAppLink(phone, patientName || 'Patient', doctor, formatISTDateTime(startISO))
+      : '#');
+
+  return {
+    ID: String(raw.ID ?? raw.id ?? '').trim(),
+    CreatedAt: String(raw.CreatedAt ?? raw.createdAt ?? '').trim(),
+    Doctor: doctor,
+    StartISO: startISO,
+    PatientName: patientName,
+    Phone: phone,
+    Area: String(raw.Area ?? raw.area ?? '').trim(),
+    ConsultationType: consultationType,
+    PatientStatus: patientStatus,
+    Symptoms: String(raw.Symptoms ?? raw.symptoms ?? '').trim(),
+    Consent: String(raw.Consent ?? raw.consent ?? 'Yes').trim() === 'No' ? 'No' : 'Yes',
+    Status: status,
+    CancelCode: String(raw.CancelCode ?? raw.cancelCode ?? '').trim(),
+    CalendarEventId: String(raw.CalendarEventId ?? raw.calendarEventId ?? '').trim(),
+    WhatsAppLink: whatsAppLink,
+  };
+}
+
 function normalizeClosure(raw: Record<string, unknown>): Closure {
   const allDayVal = raw.allDay ?? raw.AllDay ?? false;
   return {
@@ -357,7 +410,12 @@ export async function fetchPublicSlots(): Promise<PublicAvailability> {
     }>({ action: 'public_slots' });
 
     return {
-      bookedSlots: res.bookedSlots || [],
+      bookedSlots: (res.bookedSlots || [])
+        .map((s) => ({
+          doctor: String(s?.doctor ?? '') as DoctorName,
+          startISO: String(s?.startISO ?? ''),
+        }))
+        .filter((s) => Boolean(s.doctor && s.startISO)),
       closures: (res.closures || []).map(normalizeClosure),
     };
   }
@@ -566,13 +624,15 @@ export async function fetchAdminData(
   if (cfg.mode === 'live') {
     const res = await liveGet<{
       ok: true;
-      appointments: Appointment[];
+      appointments: Array<Record<string, unknown>>;
       closures: Array<Record<string, unknown>>;
     }>({ action: 'admin_data', pin });
 
     return {
-      appointments: res.appointments || [],
-      closures: (res.closures || []).map(normalizeClosure),
+      appointments: (res.appointments || [])
+        .map(normalizeAppointment)
+        .filter((a) => Boolean(a.ID || a.PatientName || a.StartISO)),
+      closures: (res.closures || []).map(normalizeClosure).filter((c) => Boolean(c.id || c.closedFromISO)),
     };
   }
 

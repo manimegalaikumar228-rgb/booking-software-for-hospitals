@@ -1,4 +1,4 @@
-export const CODE_GS_VERSION = 'v2.3';
+export const CODE_GS_VERSION = 'v2.4';
 
 export interface CodeGsConfigOptions {
   siteUrl: string;
@@ -591,6 +591,7 @@ function createCalendarEvent_(doctor, startTime, endTime, info) {
   const docCfg = CONFIG.DOCTORS[doctor];
   if (!docCfg) return '';
 
+  const shortWaLink = 'https://wa.me/' + info.phone;
   const title = info.patientName + ' (' + info.consultationType + ') - ' + info.bookingId;
   const description = [
     'Doctor: ' + doctor,
@@ -601,7 +602,7 @@ function createCalendarEvent_(doctor, startTime, endTime, info) {
     'Visit Type: ' + info.consultationType,
     'Symptoms: ' + (info.symptoms || 'Not provided'),
     '',
-    'Contact via WhatsApp: ' + info.waLink,
+    'WhatsApp: ' + shortWaLink,
   ].join('\\n');
 
   const resolved = resolveDoctorCalendar_(doctor);
@@ -671,6 +672,7 @@ function sendDoctorBookingEmail_(doctor, info) {
   const docCfg = CONFIG.DOCTORS[doctor];
   if (!docCfg || !docCfg.email || docCfg.email.indexOf('@example.com') !== -1) return;
 
+  const shortWaLink = 'https://wa.me/' + info.phone;
   const subject = 'New Appointment (' + info.bookingId + '): ' + info.patientName + ' - ' + info.istFormatted;
   const plainBody = [
     'New booking for ' + doctor,
@@ -682,7 +684,7 @@ function sendDoctorBookingEmail_(doctor, info) {
     'Consultation Type: ' + info.consultationType,
     'Symptoms: ' + (info.symptoms || 'None mentioned'),
     '',
-    'Contact via WhatsApp: ' + info.waLink,
+    'WhatsApp: ' + shortWaLink,
   ].join('\\n');
 
   const htmlBody =

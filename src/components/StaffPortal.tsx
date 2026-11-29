@@ -1011,10 +1011,10 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                                 </span>
                               </div>
                               <a
-                                href={`tel:+${appt.Phone.replace(/\D/g, '')}`}
+                                href={`tel:+${String(appt.Phone ?? '').replace(/\D/g, '')}`}
                                 className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 tabular-nums block mt-0.5"
                               >
-                                {formatPhoneDisplay(appt.Phone)}
+                                {formatPhoneDisplay(String(appt.Phone ?? ''))}
                               </a>
                               <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                 {appt.Area}
