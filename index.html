@@ -7,24 +7,103 @@
     <title>Just Smile Dental &amp; ENT Specialities - Madipakkam, Chennai</title>
     <meta
       name="description"
-      content="Comprehensive Dental & ENT care in Madipakkam, Chennai by Dr. M. Prem Kumar and Dr. Ramya C.V. Book in-person, WhatsApp Video, or phone consultations online."
-    />
-    <meta property="og:title" content="Just Smile Dental & ENT Specialities - Madipakkam, Chennai" />
-    <meta
-      property="og:description"
-      content="Comprehensive Dental & ENT care in Madipakkam, Chennai. Book in-person or teleconsultation appointments online with no upfront payment required."
+      content="Book in-person, WhatsApp Video, or phone consultations with Dr. M. Prem Kumar (Dental) and Dr. Ramya C.V. (ENT) in Madipakkam, Chennai. No upfront payment required."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Just Smile Dental & ENT Specialities" />
+    <meta
+      property="og:title"
+      content="Just Smile Dental & ENT Specialities - Madipakkam, Chennai"
+    />
+    <meta
+      property="og:description"
+      content="Comprehensive Dental & ENT care in Madipakkam, Chennai. Book in-person or teleconsultation slots online with no upfront online payment required."
+    />
+    <meta
+      property="og:image"
+      content="/assets/aistudio/20261127_092612_0000_bfbe4d2d.png"
+    />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Just Smile Dental & ENT Specialities - Madipakkam, Chennai"
+    />
+    <meta
+      name="twitter:description"
+      content="Book Dental and ENT appointments in Madipakkam, Chennai with Dr. M. Prem Kumar and Dr. Ramya C.V."
+    />
+    <meta
+      name="twitter:image"
+      content="/assets/aistudio/20261127_092612_0000_bfbe4d2d.png"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "MedicalClinic",
+        "name": "Just Smile Dental & ENT Specialities",
+        "description": "Comprehensive Dental and ENT specialist clinic in Madipakkam, Chennai offering in-person, WhatsApp Video, and phone consultations.",
+        "telephone": "+91-63851-23587",
+        "medicalSpecialty": ["Dentistry", "Otolaryngologic"],
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "1A, 1st Floor, Kanmani Complex, Medavakkam Main Road, Opp. Latha Supermarket, Near Ganesh Mahal, Madipakkam",
+          "addressLocality": "Chennai",
+          "addressRegion": "TN",
+          "postalCode": "600091",
+          "addressCountry": "IN"
+        },
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            "opens": "10:00",
+            "closes": "13:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            "opens": "18:00",
+            "closes": "21:00"
+          }
+        ],
+        "employee": [
+          {
+            "@type": "Physician",
+            "name": "Dr. M. Prem Kumar",
+            "medicalSpecialty": "Dentistry"
+          },
+          {
+            "@type": "Physician",
+            "name": "Dr. Ramya C.V.",
+            "medicalSpecialty": "Otolaryngologic"
+          }
+        ]
+      }
+    </script>
     <script>
-      // Runtime configuration for Just Smile Dental & ENT Specialities.
-      // Switch mode to 'live' and set appsScriptUrl to your deployed Code.gs /exec URL when ready.
+      // Dynamically attach canonical URL and og:url for whichever custom domain hosts this app.
+      (function () {
+        try {
+          var canonicalUrl = window.location.origin + window.location.pathname;
+          var link = document.createElement('link');
+          link.rel = 'canonical';
+          link.href = canonicalUrl;
+          document.head.appendChild(link);
+
+          var ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          ogUrl.setAttribute('content', canonicalUrl);
+          document.head.appendChild(ogUrl);
+        } catch (e) {}
+      })();
+
+      // Runtime fallback configuration (overridden by VITE_APP_MODE / VITE_APPS_SCRIPT_URL in production builds).
       window.APP_CONFIG = window.APP_CONFIG || {
         mode: 'demo',
         appsScriptUrl: '',

@@ -29,25 +29,64 @@ const STORAGE_KEYS = {
   runtimeConfig: 'just_smile_runtime_config_v1',
 };
 
-export function getRuntimeConfig(): AppRuntimeConfig {
-  const winCfg = (typeof window !== 'undefined' && window.APP_CONFIG) || {};
-  let stored: Partial<AppRuntimeConfig> = {};
+export type RuntimeConfigSource = 'override' | 'env' | 'window' | 'default';
+
+function readBuildEnvConfig(): { mode?: 'demo' | 'live'; appsScriptUrl?: string } {
+  const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env || {};
+  const rawUrl = String(env.VITE_APPS_SCRIPT_URL || '').trim();
+  const rawMode = String(env.VITE_APP_MODE || '').trim().toLowerCase();
+  const mode: 'demo' | 'live' | undefined =
+    rawMode === 'live' ? 'live' : rawMode === 'demo' ? 'demo' : undefined;
+  return {
+    mode,
+    appsScriptUrl: rawUrl || undefined,
+  };
+}
+
+function readStoredOverride(): Partial<AppRuntimeConfig> | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.runtimeConfig);
-    if (raw) stored = JSON.parse(raw);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return parsed;
   } catch {
     // Ignore storage parse error
   }
+  return null;
+}
 
-  const appsScriptUrl = (stored.appsScriptUrl ?? winCfg.appsScriptUrl ?? '').trim();
-  const requestedMode = stored.mode ?? winCfg.mode ?? 'demo';
+export function getConfigSource(): RuntimeConfigSource {
+  if (readStoredOverride()) return 'override';
+  const buildEnv = readBuildEnvConfig();
+  if (buildEnv.appsScriptUrl || buildEnv.mode) return 'env';
+  const winCfg = (typeof window !== 'undefined' && window.APP_CONFIG) || {};
+  if (winCfg.appsScriptUrl || winCfg.mode === 'live') return 'window';
+  return 'default';
+}
+
+export function getRuntimeConfig(): AppRuntimeConfig {
+  const stored = readStoredOverride();
+  const buildEnv = readBuildEnvConfig();
+  const winCfg = (typeof window !== 'undefined' && window.APP_CONFIG) || {};
+
+  const appsScriptUrl = String(
+    stored?.appsScriptUrl ?? buildEnv.appsScriptUrl ?? winCfg.appsScriptUrl ?? ''
+  ).trim();
+
+  const requestedMode =
+    stored?.mode ??
+    buildEnv.mode ??
+    (buildEnv.appsScriptUrl ? 'live' : undefined) ??
+    winCfg.mode ??
+    'demo';
+
   const mode: 'demo' | 'live' =
     requestedMode === 'live' && appsScriptUrl.length > 0 ? 'live' : 'demo';
 
   return {
     mode,
     appsScriptUrl,
-    clinicPhone: stored.clinicPhone ?? winCfg.clinicPhone ?? CLINIC_INFO.phoneDisplay,
+    clinicPhone: stored?.clinicPhone ?? winCfg.clinicPhone ?? CLINIC_INFO.phoneDisplay,
   };
 }
 
@@ -72,6 +111,66 @@ export function saveRuntimeConfig(config: Partial<AppRuntimeConfig>): AppRuntime
     window.APP_CONFIG = { ...window.APP_CONFIG, ...next };
   }
   return next;
+}
+
+export function clearRuntimeConfigOverride(): AppRuntimeConfig {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.runtimeConfig);
+  } catch {
+    // Ignore storage error
+  }
+  return getRuntimeConfig();
+}
+
+export async function testAppsScriptConnection(
+  rawUrl: string
+): Promise<{ bookedCount: number; closureCount: number }> {
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('https://')) {
+    throw new Error('URL must start with https:// and point to your Apps Script /exec endpoint.');
+  }
+
+  let targetUrl: URL;
+  try {
+    targetUrl = new URL(trimmed);
+  } catch {
+    throw new Error('Please enter a valid Web App URL.');
+  }
+
+  targetUrl.searchParams.set('action', 'public_slots');
+
+  let response: Response;
+  try {
+    response = await fetch(targetUrl.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+    });
+  } catch {
+    throw new Error(
+      'Could not reach this URL. Confirm the script is deployed as a Web App with "Who has access: Anyone".'
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(`Apps Script returned HTTP ${response.status}. Check your deployment URL.`);
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      'Response was not JSON. Ensure you copied the /exec Web App URL and set "Who has access: Anyone".'
+    );
+  }
+
+  if (!data || data.ok === false) {
+    throw new Error(String(data?.error || 'Apps Script responded with an error.'));
+  }
+
+  const booked = Array.isArray(data.bookedSlots) ? data.bookedSlots.length : 0;
+  const closures = Array.isArray(data.closures) ? data.closures.length : 0;
+  return { bookedCount: booked, closureCount: closures };
 }
 
 /* ============================================================================
