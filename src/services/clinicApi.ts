@@ -33,7 +33,9 @@ export type RuntimeConfigSource = 'override' | 'env' | 'window' | 'default';
 
 function readBuildEnvConfig(): { mode?: 'demo' | 'live'; appsScriptUrl?: string } {
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env || {};
-  const rawUrl = String(env.VITE_APPS_SCRIPT_URL || '').trim();
+  const rawUrl = String(
+    env.VITE_APPS_SCRIPT_URL || env.VITE_APP_SCRIPT_URL || env.VITE_APPS_URL || ''
+  ).trim();
   const rawMode = String(env.VITE_APP_MODE || '').trim().toLowerCase();
   const mode: 'demo' | 'live' | undefined =
     rawMode === 'live' ? 'live' : rawMode === 'demo' ? 'demo' : undefined;
@@ -43,12 +45,27 @@ function readBuildEnvConfig(): { mode?: 'demo' | 'live'; appsScriptUrl?: string 
   };
 }
 
-function readStoredOverride(): Partial<AppRuntimeConfig> | null {
+interface StoredRuntimeOverride extends Partial<AppRuntimeConfig> {
+  envSnapshot?: string;
+}
+
+function readStoredOverride(): StoredRuntimeOverride | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.runtimeConfig);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') return parsed;
+    const parsed = JSON.parse(raw) as StoredRuntimeOverride;
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    // If Cloudflare/hosting has a live VITE_APPS_SCRIPT_URL and it differs from
+    // the snapshot when this browser override was saved, clear the stale override
+    // so bookings never silently route to an older Apps Script deployment.
+    const buildEnv = readBuildEnvConfig();
+    if (buildEnv.appsScriptUrl && parsed.envSnapshot !== buildEnv.appsScriptUrl) {
+      localStorage.removeItem(STORAGE_KEYS.runtimeConfig);
+      return null;
+    }
+
+    return parsed;
   } catch {
     // Ignore storage parse error
   }
@@ -92,6 +109,7 @@ export function getRuntimeConfig(): AppRuntimeConfig {
 
 export function saveRuntimeConfig(config: Partial<AppRuntimeConfig>): AppRuntimeConfig {
   const current = getRuntimeConfig();
+  const buildEnv = readBuildEnvConfig();
   const next: AppRuntimeConfig = {
     mode: config.mode ?? current.mode,
     appsScriptUrl: (config.appsScriptUrl ?? current.appsScriptUrl).trim(),
@@ -103,7 +121,11 @@ export function saveRuntimeConfig(config: Partial<AppRuntimeConfig>): AppRuntime
   }
 
   try {
-    localStorage.setItem(STORAGE_KEYS.runtimeConfig, JSON.stringify(next));
+    const toStore: StoredRuntimeOverride = {
+      ...next,
+      envSnapshot: buildEnv.appsScriptUrl || '',
+    };
+    localStorage.setItem(STORAGE_KEYS.runtimeConfig, JSON.stringify(toStore));
   } catch {
     // Ignore storage error
   }
