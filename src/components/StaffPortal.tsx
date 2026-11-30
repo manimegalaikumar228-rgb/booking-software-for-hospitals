@@ -4,6 +4,8 @@ import {
   Calendar,
   CalendarOff,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Database,
   Edit3,
   ExternalLink,
@@ -16,6 +18,7 @@ import {
   Search,
   Sun,
   Trash2,
+  UserX,
   X,
 } from 'lucide-react';
 import { DOCTORS } from '../data/clinicData';
@@ -124,12 +127,22 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
   const [dateShortcut, setDateShortcut] = useState<'all' | 'today' | 'upcoming'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Drawers & Modals
+  // Drawers, Modals & Row Action Menu
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<'add' | 'edit'>('add');
   const [editingAppt, setEditingAppt] = useState<Appointment | null>(null);
   const [cancelConfirmAppt, setCancelConfirmAppt] = useState<Appointment | null>(null);
   const [backendModalOpen, setBackendModalOpen] = useState(false);
+  const [openActionRowKey, setOpenActionRowKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openActionRowKey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenActionRowKey(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openActionRowKey]);
 
   // Availability Closure Form
   const todayIST = getISTDateString();
@@ -998,7 +1011,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
             </div>
 
             {/* Appointments Data Table */}
-            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-visible">
               {filteredAppointments.length === 0 ? (
                 <div className="p-10 text-center space-y-2">
                   <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
@@ -1009,23 +1022,28 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto md:overflow-visible">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        <th className="py-3 px-4">Date &amp; Doctor</th>
+                        <th className="py-3 px-4 rounded-tl-xl">Date &amp; Doctor</th>
                         <th className="py-3 px-4">Patient, Phone &amp; Area</th>
                         <th className="py-3 px-4">Visit Type &amp; Symptoms</th>
                         <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
+                        <th className="py-3 px-4 text-right rounded-tr-xl">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {filteredAppointments.map((appt, rowIdx) => {
+                        const rowKey = appt.ID || `${appt.StartISO}-${rowIdx}`;
                         const busy = actionBusyId === appt.ID;
+                        const menuOpen = openActionRowKey === rowKey;
+                        const openUpward =
+                          filteredAppointments.length > 2 &&
+                          rowIdx >= filteredAppointments.length - 2;
                         return (
                           <tr
-                            key={appt.ID || `${appt.StartISO}-${rowIdx}`}
+                            key={rowKey}
                             className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 align-top"
                           >
                             <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1077,73 +1095,140 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                               </span>
                             </td>
 
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="flex flex-wrap justify-end gap-1.5">
-                                <a
-                                  href={appt.WhatsAppLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 h-8 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 whitespace-nowrap"
-                                >
-                                  <MessageCircle className="w-3.5 h-3.5" />
-                                  WhatsApp
-                                </a>
-
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="relative inline-block text-left">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setDrawerMode('edit');
-                                    setEditingAppt(appt);
-                                    setDrawerOpen(true);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 h-8 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                                  disabled={busy}
+                                  aria-haspopup="menu"
+                                  aria-expanded={menuOpen}
+                                  onClick={() =>
+                                    setOpenActionRowKey(menuOpen ? null : rowKey)
+                                  }
+                                  className={`inline-flex items-center gap-1.5 px-3 h-8 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                                    menuOpen
+                                      ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300'
+                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                  }`}
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  Edit
+                                  <span>{busy ? 'Updating...' : 'Actions'}</span>
+                                  <ChevronDown
+                                    className={`w-3.5 h-3.5 transition-transform ${
+                                      menuOpen ? 'rotate-180' : ''
+                                    }`}
+                                  />
                                 </button>
 
-                                {appt.Status !== 'Confirmed' && appt.Status !== 'Completed' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => handleStatusChange(appt, 'Confirmed')}
-                                    className="px-2.5 h-8 text-xs font-medium rounded-md border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 whitespace-nowrap cursor-pointer"
-                                  >
-                                    Confirm
-                                  </button>
-                                )}
+                                {menuOpen && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-30"
+                                      onClick={() => setOpenActionRowKey(null)}
+                                    />
+                                    <div
+                                      role="menu"
+                                      className={`absolute right-0 z-40 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 text-left ${
+                                        openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                      }`}
+                                    >
+                                      <a
+                                        role="menuitem"
+                                        href={appt.WhatsAppLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setOpenActionRowKey(null)}
+                                        className="w-full px-3.5 py-2 text-xs font-medium text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center gap-2.5"
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                                        Contact via WhatsApp
+                                      </a>
 
-                                {appt.Status !== 'Completed' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => handleStatusChange(appt, 'Completed')}
-                                    className="px-2.5 h-8 text-xs font-medium rounded-md border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 whitespace-nowrap cursor-pointer"
-                                  >
-                                    Complete
-                                  </button>
-                                )}
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setOpenActionRowKey(null);
+                                          setDrawerMode('edit');
+                                          setEditingAppt(appt);
+                                          setDrawerOpen(true);
+                                        }}
+                                        className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                      >
+                                        <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                        Edit Appointment
+                                      </button>
 
-                                {appt.Status !== 'No-Show' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => handleStatusChange(appt, 'No-Show')}
-                                    className="px-2.5 h-8 text-xs font-medium rounded-md border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 whitespace-nowrap cursor-pointer"
-                                  >
-                                    No-Show
-                                  </button>
-                                )}
+                                      <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
 
-                                {appt.Status !== 'Cancelled' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => setCancelConfirmAppt(appt)}
-                                    className="px-2.5 h-8 text-xs font-medium rounded-md border border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
+                                      {appt.Status !== 'Confirmed' &&
+                                        appt.Status !== 'Completed' && (
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            disabled={busy}
+                                            onClick={() => {
+                                              setOpenActionRowKey(null);
+                                              handleStatusChange(appt, 'Confirmed');
+                                            }}
+                                            className="w-full px-3.5 py-2 text-xs font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center gap-2.5 cursor-pointer"
+                                          >
+                                            <Check className="w-3.5 h-3.5 shrink-0" />
+                                            Mark Confirmed
+                                          </button>
+                                        )}
+
+                                      {appt.Status !== 'Completed' && (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          disabled={busy}
+                                          onClick={() => {
+                                            setOpenActionRowKey(null);
+                                            handleStatusChange(appt, 'Completed');
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-2.5 cursor-pointer"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                          Mark Completed
+                                        </button>
+                                      )}
+
+                                      {appt.Status !== 'No-Show' && (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          disabled={busy}
+                                          onClick={() => {
+                                            setOpenActionRowKey(null);
+                                            handleStatusChange(appt, 'No-Show');
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-2.5 cursor-pointer"
+                                        >
+                                          <UserX className="w-3.5 h-3.5 shrink-0" />
+                                          Mark No-Show
+                                        </button>
+                                      )}
+
+                                      {appt.Status !== 'Cancelled' && (
+                                        <>
+                                          <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            disabled={busy}
+                                            onClick={() => {
+                                              setOpenActionRowKey(null);
+                                              setCancelConfirmAppt(appt);
+                                            }}
+                                            className="w-full px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 cursor-pointer"
+                                          >
+                                            <X className="w-3.5 h-3.5 shrink-0" />
+                                            Cancel Appointment
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                  </>
                                 )}
                               </div>
                             </td>
