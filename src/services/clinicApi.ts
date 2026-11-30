@@ -15,6 +15,7 @@ import type {
   DoctorName,
   EditBookingPayload,
   PublicAvailability,
+  SaveClinicalNotesPayload,
 } from '../types';
 import {
   buildWhatsAppLink,
@@ -305,6 +306,11 @@ function normalizeAppointment(raw: Record<string, unknown>): Appointment {
     CancelCode: String(raw.CancelCode ?? raw.cancelCode ?? '').trim(),
     CalendarEventId: String(raw.CalendarEventId ?? raw.calendarEventId ?? '').trim(),
     WhatsAppLink: whatsAppLink,
+    Diagnosis: String(raw.Diagnosis ?? raw.diagnosis ?? '').trim(),
+    SessionNotes: String(raw.SessionNotes ?? raw.sessionNotes ?? '').trim(),
+    Prescription: String(raw.Prescription ?? raw.prescription ?? '').trim(),
+    FollowUpAdvice: String(raw.FollowUpAdvice ?? raw.followUpAdvice ?? '').trim(),
+    NotesUpdatedAt: String(raw.NotesUpdatedAt ?? raw.notesUpdatedAt ?? '').trim(),
   };
 }
 
@@ -517,6 +523,11 @@ export async function createBooking(
     CancelCode: cancelCode,
     CalendarEventId: `demo-cal-${bookingId.toLowerCase()}`,
     WhatsAppLink: waLink,
+    Diagnosis: '',
+    SessionNotes: '',
+    Prescription: '',
+    FollowUpAdvice: '',
+    NotesUpdatedAt: '',
   };
 
   saveDemoAppointments([...appointments, newRow]);
@@ -688,6 +699,23 @@ export async function editBooking(pin: string, payload: EditBookingPayload): Pro
     formatISTDateTime(updatedStart)
   );
 
+  const nextDiagnosis =
+    payload.diagnosis !== undefined ? payload.diagnosis.trim() : current.Diagnosis || '';
+  const nextSessionNotes =
+    payload.sessionNotes !== undefined ? payload.sessionNotes.trim() : current.SessionNotes || '';
+  const nextPrescription =
+    payload.prescription !== undefined ? payload.prescription.trim() : current.Prescription || '';
+  const nextFollowUpAdvice =
+    payload.followUpAdvice !== undefined
+      ? payload.followUpAdvice.trim()
+      : current.FollowUpAdvice || '';
+
+  const notesChanged =
+    nextDiagnosis !== (current.Diagnosis || '') ||
+    nextSessionNotes !== (current.SessionNotes || '') ||
+    nextPrescription !== (current.Prescription || '') ||
+    nextFollowUpAdvice !== (current.FollowUpAdvice || '');
+
   const next = [...appointments];
   next[idx] = {
     ...current,
@@ -701,8 +729,56 @@ export async function editBooking(pin: string, payload: EditBookingPayload): Pro
     Symptoms: payload.symptoms !== undefined ? payload.symptoms : current.Symptoms,
     Status: payload.status ?? current.Status,
     WhatsAppLink: updatedWa,
+    Diagnosis: nextDiagnosis,
+    SessionNotes: nextSessionNotes,
+    Prescription: nextPrescription,
+    FollowUpAdvice: nextFollowUpAdvice,
+    NotesUpdatedAt: notesChanged ? new Date().toISOString() : current.NotesUpdatedAt || '',
   };
   saveDemoAppointments(next);
+}
+
+export async function saveClinicalNotes(
+  pin: string,
+  payload: SaveClinicalNotesPayload
+): Promise<{ notesUpdatedAt: string }> {
+  const cfg = getRuntimeConfig();
+  if (cfg.mode === 'live') {
+    try {
+      const res = await livePost<{ ok: true; id: string; notesUpdatedAt: string }>({
+        action: 'save_notes',
+        pin,
+        ...payload,
+      });
+      return { notesUpdatedAt: res.notesUpdatedAt || new Date().toISOString() };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('unknown post action')) {
+        throw new Error(
+          'Your live Google Apps Script needs the v2.5 update to save clinical notes. Open "Live Sheet -> Get /exec URL (Code.gs)" to copy and deploy a new version of Code.gs v2.5.'
+        );
+      }
+      throw err;
+    }
+  }
+
+  assertDemoPin(pin);
+  const appointments = loadDemoAppointments();
+  const idx = appointments.findIndex((a) => a.ID === payload.id);
+  if (idx === -1) throw new Error('Appointment not found.');
+
+  const notesUpdatedAt = new Date().toISOString();
+  const next = [...appointments];
+  next[idx] = {
+    ...appointments[idx],
+    Diagnosis: payload.diagnosis.trim(),
+    SessionNotes: payload.sessionNotes.trim(),
+    Prescription: payload.prescription.trim(),
+    FollowUpAdvice: payload.followUpAdvice.trim(),
+    NotesUpdatedAt: notesUpdatedAt,
+  };
+  saveDemoAppointments(next);
+  return { notesUpdatedAt };
 }
 
 export async function deleteBooking(pin: string, id: string): Promise<void> {

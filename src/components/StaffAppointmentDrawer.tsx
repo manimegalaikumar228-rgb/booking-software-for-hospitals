@@ -12,6 +12,7 @@ import type {
 import {
   buildISTIso,
   format24To12,
+  formatISTDateTime,
   getDoctorSlotTimes24,
   getISTDateString,
   getISTWeekdayIndex,
@@ -78,6 +79,10 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
   const [patientStatus, setPatientStatus] = useState<PatientStatus>('New');
   const [symptoms, setSymptoms] = useState('');
   const [status, setStatus] = useState<AppointmentStatus>('Scheduled');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [sessionNotes, setSessionNotes] = useState('');
+  const [prescription, setPrescription] = useState('');
+  const [followUpAdvice, setFollowUpAdvice] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -100,6 +105,10 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
       setPatientStatus(appointment.PatientStatus);
       setSymptoms(String(appointment.Symptoms ?? ''));
       setStatus(appointment.Status);
+      setDiagnosis(String(appointment.Diagnosis ?? ''));
+      setSessionNotes(String(appointment.SessionNotes ?? ''));
+      setPrescription(String(appointment.Prescription ?? ''));
+      setFollowUpAdvice(String(appointment.FollowUpAdvice ?? ''));
     } else {
       const today = getISTDateString();
       setDoctor('Dr. M. Prem Kumar');
@@ -112,6 +121,10 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
       setPatientStatus('New');
       setSymptoms('');
       setStatus('Scheduled');
+      setDiagnosis('');
+      setSessionNotes('');
+      setPrescription('');
+      setFollowUpAdvice('');
     }
   }, [open, mode, appointment]);
 
@@ -156,6 +169,10 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
           patientStatus,
           symptoms: symptoms.trim(),
           status,
+          diagnosis: diagnosis.trim(),
+          sessionNotes: sessionNotes.trim(),
+          prescription: prescription.trim(),
+          followUpAdvice: followUpAdvice.trim(),
         });
       }
       onClose();
@@ -373,16 +390,88 @@ export const StaffAppointmentDrawer: React.FC<StaffAppointmentDrawerProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Symptoms / Notes
+              Patient Symptoms (at booking)
             </label>
             <textarea
-              rows={3}
+              rows={2}
               value={symptoms}
               onChange={(e) => setSymptoms(e.target.value)}
               placeholder="Optional symptoms or front-desk note..."
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
             />
           </div>
+
+          {mode === 'edit' && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Doctor Session Notes
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Saved for future reference and indexed in the Log Book when Completed
+                  </p>
+                </div>
+                {appointment?.NotesUpdatedAt && (
+                  <span className="text-[11px] text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    Updated {formatISTDateTime(appointment.NotesUpdatedAt)}
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Diagnosis / Clinical Issue
+                </label>
+                <input
+                  type="text"
+                  value={diagnosis}
+                  onChange={(e) => setDiagnosis(e.target.value)}
+                  placeholder="Primary clinical diagnosis or issue..."
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Session Notes &amp; Procedures
+                </label>
+                <textarea
+                  rows={3}
+                  value={sessionNotes}
+                  onChange={(e) => setSessionNotes(e.target.value)}
+                  placeholder="Examination findings, procedures performed, observations..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Prescription / Medication Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={prescription}
+                  onChange={(e) => setPrescription(e.target.value)}
+                  placeholder="Medicines, dosage, and course duration..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Follow-up &amp; Care Advice
+                </label>
+                <textarea
+                  rows={2}
+                  value={followUpAdvice}
+                  onChange={(e) => setFollowUpAdvice(e.target.value)}
+                  placeholder="Next visit guidance and home care instructions..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2 text-xs text-red-700 dark:text-red-300">

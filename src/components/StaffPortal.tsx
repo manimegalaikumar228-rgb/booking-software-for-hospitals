@@ -1,20 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Calendar,
   CalendarOff,
   Check,
   CheckCircle2,
   ChevronDown,
+  ClipboardList,
   Database,
   Edit3,
   ExternalLink,
+  History,
   LayoutDashboard,
   LogOut,
   MessageCircle,
   Moon,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Sun,
   Trash2,
@@ -30,6 +34,7 @@ import {
   fetchAdminData,
   getRuntimeConfig,
   removeClosure,
+  saveClinicalNotes,
   updateBookingStatus,
 } from '../services/clinicApi';
 import type {
@@ -40,6 +45,7 @@ import type {
   DoctorName,
   EditBookingPayload,
   PatientStatus,
+  SaveClinicalNotesPayload,
 } from '../types';
 import {
   addDaysToISTDate,
@@ -52,6 +58,7 @@ import {
   getISTDateString,
 } from '../utils/istTime';
 import { BrandLogo } from './BrandLogo';
+import { hasClinicalNotes, LogBookDrawer } from './LogBookDrawer';
 import { StaffAppointmentDrawer } from './StaffAppointmentDrawer';
 import { StaffBackendModal } from './StaffBackendModal';
 
@@ -65,7 +72,12 @@ interface StaffPortalProps {
   onSignOut: () => void;
 }
 
-type PortalTab = 'dashboard' | 'appointments' | 'availability';
+type PortalTab = 'dashboard' | 'appointments' | 'logbook' | 'availability';
+
+function normalizePhoneLookupKey(phone: string): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
 
 const STATUS_ORDER: AppointmentStatus[] = [
   'Scheduled',
@@ -127,10 +139,21 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
   const [dateShortcut, setDateShortcut] = useState<'all' | 'today' | 'upcoming'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Log Book lookup filters (Completed patients only)
+  const [logNameQuery, setLogNameQuery] = useState('');
+  const [logPhoneQuery, setLogPhoneQuery] = useState('');
+  const [logIssueQuery, setLogIssueQuery] = useState('');
+  const [logVisitDate, setLogVisitDate] = useState('');
+  const [logDoctorFilter, setLogDoctorFilter] = useState<'All' | DoctorName>('All');
+  const [logNoteFilter, setLogNoteFilter] = useState<'all' | 'documented' | 'pending'>('all');
+
   // Drawers, Modals & Row Action Menu
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<'add' | 'edit'>('add');
   const [editingAppt, setEditingAppt] = useState<Appointment | null>(null);
+  const [notesDrawerOpen, setNotesDrawerOpen] = useState(false);
+  const [notesDrawerView, setNotesDrawerView] = useState<'notes' | 'history'>('notes');
+  const [notesDrawerApptId, setNotesDrawerApptId] = useState<string | null>(null);
   const [cancelConfirmAppt, setCancelConfirmAppt] = useState<Appointment | null>(null);
   const [backendModalOpen, setBackendModalOpen] = useState(false);
   const [openActionRowKey, setOpenActionRowKey] = useState<string | null>(null);
@@ -405,6 +428,150 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
     await reloadData();
   };
 
+  const handleSaveClinicalNotes = async (payload: SaveClinicalNotesPayload) => {
+    const { notesUpdatedAt } = await saveClinicalNotes(pin, payload);
+    setAppointments((prev) =>
+      prev.map((row) =>
+        row.ID === payload.id
+          ? {
+              ...row,
+              Diagnosis: payload.diagnosis.trim(),
+              SessionNotes: payload.sessionNotes.trim(),
+              Prescription: payload.prescription.trim(),
+              FollowUpAdvice: payload.followUpAdvice.trim(),
+              NotesUpdatedAt: notesUpdatedAt,
+            }
+          : row
+      )
+    );
+  };
+
+  const openClinicalDrawer = (appt: Appointment, initialView: 'notes' | 'history') => {
+    setNotesDrawerApptId(appt.ID);
+    setNotesDrawerView(initialView);
+    setNotesDrawerOpen(true);
+  };
+
+  /* ============================================================================
+   * LOG BOOK (COMPLETED APPOINTMENTS + PATIENT HISTORY MAP)
+   * ============================================================================ */
+
+  const completedAppointments = useMemo(() => {
+    return appointments
+      .filter((a) => a.Status === 'Completed')
+      .sort((a, b) => {
+        const msA = new Date(a.StartISO).getTime();
+        const msB = new Date(b.StartISO).getTime();
+        return (Number.isFinite(msB) ? msB : 0) - (Number.isFinite(msA) ? msA : 0);
+      });
+  }, [appointments]);
+
+  const completedHistoryByPhone = useMemo(() => {
+    const map = new Map<string, Appointment[]>();
+    for (const appt of completedAppointments) {
+      const key = normalizePhoneLookupKey(appt.Phone);
+      if (!key) continue;
+      const existing = map.get(key) || [];
+      existing.push(appt);
+      map.set(key, existing);
+    }
+    return map;
+  }, [completedAppointments]);
+
+  const logBookSummary = useMemo(() => {
+    let documented = 0;
+    for (const appt of completedAppointments) {
+      if (hasClinicalNotes(appt)) documented++;
+    }
+    return {
+      total: completedAppointments.length,
+      documented,
+      pending: completedAppointments.length - documented,
+    };
+  }, [completedAppointments]);
+
+  const hasActiveLogFilters = Boolean(
+    logNameQuery.trim() ||
+      logPhoneQuery.trim() ||
+      logIssueQuery.trim() ||
+      logVisitDate ||
+      logDoctorFilter !== 'All' ||
+      logNoteFilter !== 'all'
+  );
+
+  const clearLogFilters = () => {
+    setLogNameQuery('');
+    setLogPhoneQuery('');
+    setLogIssueQuery('');
+    setLogVisitDate('');
+    setLogDoctorFilter('All');
+    setLogNoteFilter('all');
+  };
+
+  const filteredLogBook = useMemo(() => {
+    const nameQ = logNameQuery.trim().toLowerCase();
+    const phoneDigitsQ = logPhoneQuery.replace(/\D/g, '');
+    const issueQ = logIssueQuery.trim().toLowerCase();
+
+    return completedAppointments.filter((appt) => {
+      if (logDoctorFilter !== 'All' && appt.Doctor !== logDoctorFilter) return false;
+
+      if (logNoteFilter === 'documented' && !hasClinicalNotes(appt)) return false;
+      if (logNoteFilter === 'pending' && hasClinicalNotes(appt)) return false;
+
+      if (nameQ) {
+        const nameMatch =
+          String(appt.PatientName ?? '').toLowerCase().includes(nameQ) ||
+          String(appt.ID ?? '').toLowerCase().includes(nameQ);
+        if (!nameMatch) return false;
+      }
+
+      if (phoneDigitsQ) {
+        const apptDigits = String(appt.Phone ?? '').replace(/\D/g, '');
+        if (!apptDigits.includes(phoneDigitsQ)) return false;
+      }
+
+      if (issueQ) {
+        const issueHay = [
+          appt.Diagnosis || '',
+          appt.Symptoms || '',
+          appt.SessionNotes || '',
+          appt.Prescription || '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!issueHay.includes(issueQ)) return false;
+      }
+
+      if (logVisitDate) {
+        const ms = new Date(appt.StartISO).getTime();
+        if (isNaN(ms) || getISTDateString(new Date(ms)) !== logVisitDate) return false;
+      }
+
+      return true;
+    });
+  }, [
+    completedAppointments,
+    logNameQuery,
+    logPhoneQuery,
+    logIssueQuery,
+    logVisitDate,
+    logDoctorFilter,
+    logNoteFilter,
+  ]);
+
+  const activeNotesAppointment = useMemo(
+    () => (notesDrawerApptId ? appointments.find((a) => a.ID === notesDrawerApptId) || null : null),
+    [appointments, notesDrawerApptId]
+  );
+
+  const activePatientHistory = useMemo(() => {
+    if (!activeNotesAppointment) return [];
+    const key = normalizePhoneLookupKey(activeNotesAppointment.Phone);
+    if (!key) return activeNotesAppointment.Status === 'Completed' ? [activeNotesAppointment] : [];
+    return completedHistoryByPhone.get(key) || [];
+  }, [activeNotesAppointment, completedHistoryByPhone]);
+
   /* ============================================================================
    * AVAILABILITY CLOSURES + LIVE CLASH WARNING
    * ============================================================================ */
@@ -500,6 +667,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                 [
                   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
                   { id: 'appointments', label: 'Appointments', icon: Calendar },
+                  { id: 'logbook', label: 'Log Book', icon: BookOpen },
                   { id: 'availability', label: 'Availability', icon: CalendarOff },
                 ] as const
               ).map((tab) => {
@@ -581,6 +749,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
             [
               { id: 'dashboard', label: 'Dashboard' },
               { id: 'appointments', label: 'Appointments' },
+              { id: 'logbook', label: 'Log Book' },
               { id: 'availability', label: 'Availability' },
             ] as const
           ).map((tab) => (
@@ -1083,6 +1252,11 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                                 {appt.Symptoms || 'No symptoms noted'}
                               </p>
+                              {hasClinicalNotes(appt) && (
+                                <p className="text-xs text-teal-700 dark:text-teal-400 mt-1.5 leading-relaxed line-clamp-1">
+                                  Notes: {appt.Diagnosis || appt.SessionNotes}
+                                </p>
+                              )}
                             </td>
 
                             <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1156,6 +1330,19 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                                       >
                                         <Edit3 className="w-3.5 h-3.5 shrink-0" />
                                         Edit Appointment
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setOpenActionRowKey(null);
+                                          openClinicalDrawer(appt, 'notes');
+                                        }}
+                                        className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                      >
+                                        <ClipboardList className="w-3.5 h-3.5 shrink-0" />
+                                        {hasClinicalNotes(appt) ? 'Edit Session Notes' : 'Session Notes'}
                                       </button>
 
                                       <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
@@ -1244,7 +1431,357 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
         )}
 
         {/* ====================================================================
-         * TAB 3: AVAILABILITY & CLOSURES
+         * TAB 3: LOG BOOK (COMPLETED PATIENTS & CLINICAL NOTES)
+         * ==================================================================== */}
+        {activeTab === 'logbook' && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  Patient Log Book
+                </h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Completed consultations mapped directly from Appointments with clinical notes and
+                  visit history
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                <span>
+                  <strong className="font-semibold text-slate-900 dark:text-white">
+                    {logBookSummary.total}
+                  </strong>{' '}
+                  completed
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  {logBookSummary.documented} notes saved
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-amber-700 dark:text-amber-400 font-medium">
+                  {logBookSummary.pending} pending notes
+                </span>
+              </div>
+            </div>
+
+            {/* Dedicated 4-Field Lookup Bar */}
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label
+                    htmlFor="logbook-lookup-name"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Patient Name
+                  </label>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="logbook-lookup-name"
+                      type="text"
+                      value={logNameQuery}
+                      onChange={(e) => setLogNameQuery(e.target.value)}
+                      placeholder="Search name or ID..."
+                      className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="logbook-lookup-phone"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Phone Number
+                  </label>
+                  <input
+                    id="logbook-lookup-phone"
+                    type="tel"
+                    value={logPhoneQuery}
+                    onChange={(e) => setLogPhoneQuery(e.target.value)}
+                    placeholder="e.g. 9840112233"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="logbook-lookup-issue"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Issue / Diagnosis
+                  </label>
+                  <input
+                    id="logbook-lookup-issue"
+                    type="text"
+                    value={logIssueQuery}
+                    onChange={(e) => setLogIssueQuery(e.target.value)}
+                    placeholder="e.g. sinusitis, crown, scaling"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="logbook-lookup-date"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Date of Visit (IST)
+                  </label>
+                  <input
+                    id="logbook-lookup-date"
+                    type="date"
+                    value={logVisitDate}
+                    onChange={(e) => setLogVisitDate(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Doctor Segmented Filter */}
+                  <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto max-w-full">
+                    {(['All', 'Dr. M. Prem Kumar', 'Dr. Ramya C.V.'] as const).map((docOpt) => (
+                      <button
+                        key={docOpt}
+                        type="button"
+                        onClick={() => setLogDoctorFilter(docOpt)}
+                        className={`px-3 h-7 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          logDoctorFilter === docOpt
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {docOpt}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Notes Status Segmented Filter */}
+                  <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    {(
+                      [
+                        { id: 'all', label: 'All Completed' },
+                        { id: 'documented', label: 'Notes Added' },
+                        { id: 'pending', label: 'Needs Notes' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setLogNoteFilter(opt.id)}
+                        className={`px-2.5 h-7 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          logNoteFilter === opt.id
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    Showing {filteredLogBook.length} of {completedAppointments.length}
+                  </span>
+                  {hasActiveLogFilters && (
+                    <button
+                      type="button"
+                      onClick={clearLogFilters}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Clear Filters
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Log Book Results Table */}
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+              {completedAppointments.length === 0 ? (
+                <div className="p-10 text-center space-y-3">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    No completed visits in the Log Book yet
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                    Once an appointment is marked Completed in the Appointments tab, it will appear
+                    here automatically so doctors can document diagnoses, session notes, and
+                    prescriptions.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('appointments')}
+                    className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition-colors cursor-pointer"
+                  >
+                    Go to Appointments
+                  </button>
+                </div>
+              ) : filteredLogBook.length === 0 ? (
+                <div className="p-10 text-center space-y-3">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    No completed visits match your lookup criteria
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Try adjusting the patient name, phone number, issue keyword, or visit date.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearLogFilters}
+                    className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Clear Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="py-3 px-4">Date of Visit</th>
+                        <th className="py-3 px-4">Patient &amp; Phone</th>
+                        <th className="py-3 px-4">Doctor &amp; Visit</th>
+                        <th className="py-3 px-4">Issue &amp; Clinical Notes</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {filteredLogBook.map((appt) => {
+                        const phoneKey = normalizePhoneLookupKey(appt.Phone);
+                        const visitCount = phoneKey
+                          ? (completedHistoryByPhone.get(phoneKey) || []).length
+                          : 1;
+                        const documented = hasClinicalNotes(appt);
+                        return (
+                          <tr
+                            key={appt.ID}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 align-top"
+                          >
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                                {formatISTDateOnly(appt.StartISO)}
+                              </div>
+                              <div className="text-xs font-medium text-teal-700 dark:text-teal-400 tabular-nums mt-0.5">
+                                {formatISTTimeOnly(appt.StartISO)} IST
+                              </div>
+                              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                                {appt.ID}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="font-semibold text-slate-900 dark:text-white">
+                                {appt.PatientName}
+                              </div>
+                              <a
+                                href={`tel:+${String(appt.Phone ?? '').replace(/\D/g, '')}`}
+                                className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 tabular-nums block mt-0.5"
+                              >
+                                {formatPhoneDisplay(String(appt.Phone ?? ''))}
+                              </a>
+                              <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <span>{appt.Area}</span>
+                                <span aria-hidden="true">·</span>
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicalDrawer(appt, 'history')}
+                                  className="font-medium text-teal-700 dark:text-teal-400 hover:underline tabular-nums cursor-pointer"
+                                >
+                                  {visitCount} {visitCount === 1 ? 'visit' : 'visits'}
+                                </button>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                {appt.Doctor}
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                {appt.ConsultationType} · {appt.PatientStatus}
+                              </div>
+                              <div
+                                className={`text-xs font-semibold mt-1.5 ${
+                                  documented
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-amber-700 dark:text-amber-400'
+                                }`}
+                              >
+                                {documented ? 'Notes saved' : 'Notes pending'}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 max-w-md">
+                              <div className="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
+                                {appt.Diagnosis || appt.Symptoms || 'No issue recorded'}
+                              </div>
+                              {appt.Diagnosis && appt.Symptoms && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                  Reported: {appt.Symptoms}
+                                </p>
+                              )}
+                              {appt.SessionNotes && (
+                                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-2">
+                                  {appt.SessionNotes}
+                                </p>
+                              )}
+                              {appt.Prescription && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                                    Rx:{' '}
+                                  </span>
+                                  {appt.Prescription}
+                                </p>
+                              )}
+                              {!documented && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                  Click &quot;Add Notes&quot; to record diagnosis, treatment notes,
+                                  and prescription.
+                                </p>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicalDrawer(appt, 'notes')}
+                                  className={`inline-flex items-center gap-1.5 px-3 h-8 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                    documented
+                                      ? 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                      : 'bg-teal-600 hover:bg-teal-700 text-white'
+                                  }`}
+                                >
+                                  <ClipboardList className="w-3.5 h-3.5" />
+                                  {documented ? 'Edit Notes' : 'Add Notes'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicalDrawer(appt, 'history')}
+                                  title="View patient visit history"
+                                  className="inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                  <History className="w-3.5 h-3.5" />
+                                  History
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ====================================================================
+         * TAB 4: AVAILABILITY & CLOSURES
          * ==================================================================== */}
         {activeTab === 'availability' && (
           <div className="space-y-6">
@@ -1560,6 +2097,16 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
         onSaveAdd={handleSaveAdd}
         onSaveEdit={handleSaveEdit}
         onDelete={handleDeleteBooking}
+      />
+
+      {/* Clinical Session Notes & Patient History Drawer */}
+      <LogBookDrawer
+        open={notesDrawerOpen}
+        initialView={notesDrawerView}
+        appointment={activeNotesAppointment}
+        patientHistory={activePatientHistory}
+        onClose={() => setNotesDrawerOpen(false)}
+        onSaveNotes={handleSaveClinicalNotes}
       />
 
       {/* Backend Connection Settings Modal */}

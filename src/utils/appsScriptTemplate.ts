@@ -1,4 +1,4 @@
-export const CODE_GS_VERSION = 'v2.4';
+export const CODE_GS_VERSION = 'v2.5';
 
 export interface CodeGsConfigOptions {
   siteUrl: string;
@@ -87,6 +87,11 @@ const APPOINTMENT_HEADERS = [
   'CancelCode',
   'CalendarEventId',
   'WhatsAppLink',
+  'Diagnosis',
+  'SessionNotes',
+  'Prescription',
+  'FollowUpAdvice',
+  'NotesUpdatedAt',
 ];
 
 const CLOSURE_HEADERS = [
@@ -155,6 +160,23 @@ function ensureSheet_(ss, name, headers) {
     sheet.appendRow(headers);
     sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
     sheet.setFrozenRows(1);
+    return sheet;
+  }
+  // Auto-append any newly added columns (e.g. clinical notes columns in v2.5)
+  // without altering existing rows or column order.
+  const currentLastCol = Math.max(sheet.getLastColumn(), 1);
+  const existingHeaders = sheet
+    .getRange(1, 1, 1, currentLastCol)
+    .getValues()[0]
+    .map(function (h) {
+      return String(h || '').trim();
+    });
+  for (let i = 0; i < headers.length; i++) {
+    if (existingHeaders.indexOf(headers[i]) === -1) {
+      const nextCol = existingHeaders.length + 1;
+      sheet.getRange(1, nextCol).setValue(headers[i]).setFontWeight('bold');
+      existingHeaders.push(headers[i]);
+    }
   }
   return sheet;
 }
@@ -200,6 +222,9 @@ function doPost(e) {
       case 'edit_booking':
         assertAdmin_(data.pin);
         return jsonResponse_(editBooking_(data));
+      case 'save_notes':
+        assertAdmin_(data.pin);
+        return jsonResponse_(saveClinicalNotes_(data));
       case 'delete_booking':
         assertAdmin_(data.pin);
         return jsonResponse_(deleteBooking_(data.id));
@@ -302,6 +327,11 @@ function createBooking_(payload) {
       cancelCode,
       calEventId,
       waLink,
+      '',
+      '',
+      '',
+      '',
+      '',
     ]);
     SpreadsheetApp.flush();
 
@@ -497,6 +527,31 @@ function editBooking_(payload) {
     });
   }
 
+  const updatedDiagnosis =
+    payload.diagnosis !== undefined ? String(payload.diagnosis).trim() : String(current.Diagnosis || '');
+  const updatedSessionNotes =
+    payload.sessionNotes !== undefined
+      ? String(payload.sessionNotes).trim()
+      : String(current.SessionNotes || '');
+  const updatedPrescription =
+    payload.prescription !== undefined
+      ? String(payload.prescription).trim()
+      : String(current.Prescription || '');
+  const updatedFollowUpAdvice =
+    payload.followUpAdvice !== undefined
+      ? String(payload.followUpAdvice).trim()
+      : String(current.FollowUpAdvice || '');
+
+  const notesChanged =
+    updatedDiagnosis !== String(current.Diagnosis || '') ||
+    updatedSessionNotes !== String(current.SessionNotes || '') ||
+    updatedPrescription !== String(current.Prescription || '') ||
+    updatedFollowUpAdvice !== String(current.FollowUpAdvice || '');
+
+  const updatedNotesAt = notesChanged
+    ? new Date().toISOString()
+    : String(current.NotesUpdatedAt || '');
+
   const rowValues = [
     current.ID,
     current.CreatedAt,
@@ -513,10 +568,41 @@ function editBooking_(payload) {
     current.CancelCode,
     updatedCalEventId,
     updatedWa,
+    updatedDiagnosis,
+    updatedSessionNotes,
+    updatedPrescription,
+    updatedFollowUpAdvice,
+    updatedNotesAt,
   ];
 
   sheet.getRange(idx + 2, 1, 1, APPOINTMENT_HEADERS.length).setValues([rowValues]);
   return { ok: true, id: current.ID };
+}
+
+function saveClinicalNotes_(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheet_(ss, SHEET_APPOINTMENTS, APPOINTMENT_HEADERS);
+  const rows = readTable_(sheet);
+  const idx = rows.findIndex(function (r) {
+    return r.ID === payload.id;
+  });
+  if (idx === -1) throw new Error('Appointment not found.');
+
+  const notesUpdatedAt = new Date().toISOString();
+  const sheetRow = idx + 2;
+  const startCol = APPOINTMENT_HEADERS.indexOf('Diagnosis') + 1;
+
+  sheet.getRange(sheetRow, startCol, 1, 5).setValues([
+    [
+      String(payload.diagnosis || '').trim(),
+      String(payload.sessionNotes || '').trim(),
+      String(payload.prescription || '').trim(),
+      String(payload.followUpAdvice || '').trim(),
+      notesUpdatedAt,
+    ],
+  ]);
+
+  return { ok: true, id: payload.id, notesUpdatedAt: notesUpdatedAt };
 }
 
 function deleteBooking_(id) {

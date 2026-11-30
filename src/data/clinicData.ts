@@ -228,6 +228,7 @@ export function createSeedAppointments(): Appointment[] {
   const p1 = nextNonSundayOffset(todayStr, -2);
   const p2 = nextNonSundayOffset(todayStr, -5);
   const p3 = nextNonSundayOffset(todayStr, -9);
+  const p4 = nextNonSundayOffset(todayStr, -24);
 
   const rawRows: Array<{
     ID: string;
@@ -243,7 +244,33 @@ export function createSeedAppointments(): Appointment[] {
     Symptoms: string;
     Status: Appointment['Status'];
     CancelCode: string;
+    Diagnosis?: string;
+    SessionNotes?: string;
+    Prescription?: string;
+    FollowUpAdvice?: string;
+    NotesOffsetHours?: number;
   }> = [
+    {
+      ID: 'APT-1000',
+      CreatedOffsetHours: -580,
+      Doctor: 'Dr. M. Prem Kumar',
+      dateStr: p4,
+      time24: '10:40',
+      PatientName: 'Subramanian R.',
+      Phone: '919840112233',
+      Area: 'Madipakkam',
+      ConsultationType: 'In-Person',
+      PatientStatus: 'Returning',
+      Symptoms: 'Mild gum bleeding while brushing lower incisors',
+      Status: 'Completed',
+      CancelCode: 'JSM1000A1B2C',
+      Diagnosis: 'Mild chronic gingivitis with supragingival calculus',
+      SessionNotes:
+        'Full-mouth examination completed. Existing ceramic crown on #36 intact with healthy margins. Advised ultrasonic scaling at next visit.',
+      Prescription: 'Chlorhexidine 0.2% mouthwash - rinse 10 ml twice daily for 7 days.',
+      FollowUpAdvice: 'Schedule scaling & polishing in 2 weeks. Use soft-bristle brush.',
+      NotesOffsetHours: -575,
+    },
     {
       ID: 'APT-1001',
       CreatedOffsetHours: -220,
@@ -258,6 +285,12 @@ export function createSeedAppointments(): Appointment[] {
       Symptoms: 'Routine crown check and ultrasonic scaling',
       Status: 'Completed',
       CancelCode: 'JSM1001A9B2C',
+      Diagnosis: 'Routine dental prophylaxis & crown maintenance',
+      SessionNotes:
+        'Completed full-mouth ultrasonic scaling and polishing. Gingival inflammation significantly reduced since prior visit. Crown occlusion verified.',
+      Prescription: 'Desensitizing toothpaste (potassium nitrate) twice daily for 14 days.',
+      FollowUpAdvice: 'Routine 6-month dental check-up recommended.',
+      NotesOffsetHours: -214,
     },
     {
       ID: 'APT-1002',
@@ -273,6 +306,13 @@ export function createSeedAppointments(): Appointment[] {
       Symptoms: 'Persistent sinus pressure and nasal congestion for 10 days',
       Status: 'Completed',
       CancelCode: 'JSM1002D4E5F',
+      Diagnosis: 'Acute maxillary sinusitis with allergic rhinitis',
+      SessionNotes:
+        'Anterior rhinoscopy showed boggy bilateral inferior turbinates with mucoid discharge. Tympanic membranes clear bilaterally. No facial swelling.',
+      Prescription:
+        '1. Fluticasone furoate nasal spray - 2 sprays each nostril once daily at night x 14 days.\n2. Montelukast 10mg + Levocetirizine 5mg - 1 tab HS x 10 days.\n3. Isotonic saline nasal wash twice daily.',
+      FollowUpAdvice: 'Steam inhalation twice daily. Review in 10 days if facial pressure persists.',
+      NotesOffsetHours: -120,
     },
     {
       ID: 'APT-1003',
@@ -401,6 +441,10 @@ export function createSeedAppointments(): Appointment[] {
     const startISO = buildISTIso(row.dateStr, row.time24);
     const istFormatted = formatISTDateTime(startISO);
     const createdAt = new Date(now + row.CreatedOffsetHours * 3600 * 1000).toISOString();
+    const notesUpdatedAt =
+      row.NotesOffsetHours !== undefined
+        ? new Date(now + row.NotesOffsetHours * 3600 * 1000).toISOString()
+        : '';
 
     return {
       ID: row.ID,
@@ -418,6 +462,11 @@ export function createSeedAppointments(): Appointment[] {
       CancelCode: row.CancelCode,
       CalendarEventId: `demo-cal-${row.ID.toLowerCase()}`,
       WhatsAppLink: buildWhatsAppLink(row.Phone, row.PatientName, row.Doctor, istFormatted),
+      Diagnosis: row.Diagnosis || '',
+      SessionNotes: row.SessionNotes || '',
+      Prescription: row.Prescription || '',
+      FollowUpAdvice: row.FollowUpAdvice || '',
+      NotesUpdatedAt: notesUpdatedAt,
     };
   });
 }

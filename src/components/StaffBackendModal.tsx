@@ -501,10 +501,10 @@ export const StaffBackendModal: React.FC<StaffBackendModalProps> = ({
               <div className="p-3.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/70 space-y-1.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-teal-900 dark:text-teal-200">
-                    Code.gs {CODE_GS_VERSION} - Calendar Sync &amp; Clinic Reconfig
+                    Code.gs {CODE_GS_VERSION} - Clinical Notes, Log Book &amp; Calendar Sync
                   </span>
                   <span className="font-mono text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-                    Includes setupSheets + testCalendarSync
+                    Auto-adds 5 clinical note columns
                   </span>
                 </div>
                 <p className="text-teal-900/90 dark:text-teal-200/90 leading-relaxed">

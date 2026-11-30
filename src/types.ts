@@ -27,6 +27,11 @@ export interface Appointment {
   CancelCode: string;
   CalendarEventId: string;
   WhatsAppLink: string;
+  Diagnosis?: string;
+  SessionNotes?: string;
+  Prescription?: string;
+  FollowUpAdvice?: string;
+  NotesUpdatedAt?: string;
 }
 
 export interface Closure {
@@ -90,6 +95,18 @@ export interface EditBookingPayload {
   patientStatus?: PatientStatus;
   symptoms?: string;
   status?: AppointmentStatus;
+  diagnosis?: string;
+  sessionNotes?: string;
+  prescription?: string;
+  followUpAdvice?: string;
+}
+
+export interface SaveClinicalNotesPayload {
+  id: string;
+  diagnosis: string;
+  sessionNotes: string;
+  prescription: string;
+  followUpAdvice: string;
 }
 
 export interface AddClosurePayload {
