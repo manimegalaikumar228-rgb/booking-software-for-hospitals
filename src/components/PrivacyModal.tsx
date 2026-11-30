@@ -85,7 +85,17 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, onClose }) => 
 
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1.5">
-              4. Correction or Deletion Requests
+              4. Cookies &amp; Browser Storage
+            </h3>
+            <p>
+              This website does not set any first-party tracking, analytics, or advertising
+              cookies. We use strictly functional browser storage (<code className="font-mono text-xs">localStorage</code>) only to remember your Light/Dark display preference. The embedded Google Map on our homepage loads from Google and may use third-party cookies governed by Google&apos;s Privacy Policy.
+            </p>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1.5">
+              5. Correction or Deletion Requests
             </h3>
             <p>
               You may request correction or erasure of your appointment contact details at any time
