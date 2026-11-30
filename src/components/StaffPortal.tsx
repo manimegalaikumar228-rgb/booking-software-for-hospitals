@@ -1253,8 +1253,8 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                                 {appt.Symptoms || 'No symptoms noted'}
                               </p>
                               {hasClinicalNotes(appt) && (
-                                <p className="text-xs text-teal-700 dark:text-teal-400 mt-1.5 leading-relaxed line-clamp-1">
-                                  Notes: {appt.Diagnosis || appt.SessionNotes}
+                                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mt-1.5">
+                                  Notes logged
                                 </p>
                               )}
                             </td>
@@ -1454,11 +1454,11 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                  {logBookSummary.documented} notes saved
+                  {logBookSummary.documented} notes logged
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-amber-700 dark:text-amber-400 font-medium">
-                  {logBookSummary.pending} pending notes
+                  {logBookSummary.pending} notes pending
                 </span>
               </div>
             </div>
@@ -1562,8 +1562,8 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                     {(
                       [
                         { id: 'all', label: 'All Completed' },
-                        { id: 'documented', label: 'Notes Added' },
-                        { id: 'pending', label: 'Needs Notes' },
+                        { id: 'documented', label: 'Notes Logged' },
+                        { id: 'pending', label: 'Notes Pending' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -1645,7 +1645,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                         <th className="py-3 px-4">Date of Visit</th>
                         <th className="py-3 px-4">Patient &amp; Phone</th>
                         <th className="py-3 px-4">Doctor &amp; Visit</th>
-                        <th className="py-3 px-4">Issue &amp; Clinical Notes</th>
+                        <th className="py-3 px-4">Clinical Notes</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -1703,45 +1703,18 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                               <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                 {appt.ConsultationType} · {appt.PatientStatus}
                               </div>
-                              <div
-                                className={`text-xs font-semibold mt-1.5 ${
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span
+                                className={`text-xs font-semibold ${
                                   documented
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-amber-700 dark:text-amber-400'
                                 }`}
                               >
-                                {documented ? 'Notes saved' : 'Notes pending'}
-                              </div>
-                            </td>
-
-                            <td className="py-3.5 px-4 max-w-md">
-                              <div className="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
-                                {appt.Diagnosis || appt.Symptoms || 'No issue recorded'}
-                              </div>
-                              {appt.Diagnosis && appt.Symptoms && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                                  Reported: {appt.Symptoms}
-                                </p>
-                              )}
-                              {appt.SessionNotes && (
-                                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-2">
-                                  {appt.SessionNotes}
-                                </p>
-                              )}
-                              {appt.Prescription && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
-                                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                                    Rx:{' '}
-                                  </span>
-                                  {appt.Prescription}
-                                </p>
-                              )}
-                              {!documented && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                  Click &quot;Add Notes&quot; to record diagnosis, treatment notes,
-                                  and prescription.
-                                </p>
-                              )}
+                                {documented ? 'Notes logged' : 'Notes pending'}
+                              </span>
                             </td>
 
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1756,7 +1729,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
                                   }`}
                                 >
                                   <ClipboardList className="w-3.5 h-3.5" />
-                                  {documented ? 'Edit Notes' : 'Add Notes'}
+                                  {documented ? 'View / Edit Notes' : 'Add Notes'}
                                 </button>
                                 <button
                                   type="button"
