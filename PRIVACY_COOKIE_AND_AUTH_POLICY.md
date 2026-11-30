@@ -60,7 +60,7 @@ Visitors can clear all `localStorage` entries at any time through their browser 
 The Staff Portal (`/#admin`) uses a **single shared clinic admin login** with self-registration disabled. Below is the exact lifecycle of staff credentials from entry to sign-out.
 
 ### 3.1 Credentials Collected at Sign-In
-1. **Admin Email (`#staff-email`):** Pre-filled with the authorized clinic admin email (`manitest228@gmail.com`). Validated on the client against `CLINIC_INFO.adminEmail` before any network request is made.
+1. **Admin Email (`#staff-email`):** Entered manually at sign-in (not pre-populated on the page). Validated on the client against `CLINIC_INFO.adminEmail` before any network request is made.
 2. **Staff Portal PIN (`#staff-pin`):** Masked password input (`type="password"`, `inputMode="numeric"`).
 
 ### 3.2 Where the Staff PIN Lives (Client-Side)

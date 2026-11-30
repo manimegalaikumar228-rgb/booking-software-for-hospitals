@@ -22,7 +22,7 @@ export const StaffLogin: React.FC<StaffLoginProps> = ({
   onBackToSite,
   onAuthenticated,
 }) => {
-  const [email, setEmail] = useState(CLINIC_INFO.adminEmail);
+  const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export const StaffLogin: React.FC<StaffLoginProps> = ({
     setError(null);
 
     if (email.trim().toLowerCase() !== CLINIC_INFO.adminEmail.toLowerCase()) {
-      setError(`Only the authorized clinic admin account (${CLINIC_INFO.adminEmail}) can sign in.`);
+      setError('Invalid admin email or Staff Portal PIN. Please try again.');
       return;
     }
 
@@ -133,6 +133,7 @@ export const StaffLogin: React.FC<StaffLoginProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter admin email"
                 autoComplete="username"
                 className="w-full h-11 px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
