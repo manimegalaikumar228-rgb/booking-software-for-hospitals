@@ -24,10 +24,9 @@ export const CLINIC_INFO = {
   address:
     '1A, 1st Floor, Kanmani Complex, Medavakkam Main Road, Opp. Latha Supermarket, Near Ganesh Mahal, Madipakkam, Chennai, Tamil Nadu 600091',
   addressShort: 'Kanmani Complex, Medavakkam Main Road, Madipakkam, Chennai 600091',
-  mapsDirectionsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Just+Smile+Dental+%26+ENT+Specialities,+Kanmani+Complex,+Medavakkam+Main+Road,+Madipakkam,+Chennai+600091',
+  mapsDirectionsUrl: 'https://maps.app.goo.gl/mdTe33N3J7eMD4RQA',
   mapsEmbedUrl:
-    'https://maps.google.com/maps?q=Just%20Smile%20Dental%20%26%20ENT%20Specialities%2C%20Kanmani%20Complex%2C%20Medavakkam%20Main%20Road%2C%20Madipakkam%2C%20Chennai%20600091&t=&z=17&ie=UTF8&iwloc=B&output=embed',
+    'https://www.google.com/maps?cid=6818503811911523759&z=17&ie=UTF8&iwloc=&output=embed',
   images: {
     hero: '/src/assets/images/hero_clinic_interior_1795741067020.jpg',
     suite: '/src/assets/images/clinic_consultation_suite_1795741067638.jpg',

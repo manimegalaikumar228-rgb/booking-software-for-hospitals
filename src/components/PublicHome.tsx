@@ -452,7 +452,7 @@ export const PublicHome: React.FC<PublicHomeProps> = ({
                     className="px-4 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
                   >
                     <span className="truncate">
-                      Pinned: Just Smile Dental &amp; ENT Specialities, Madipakkam
+                      Pinned: Just Smile Dental &amp; ENT Specialities, Kanmani Complex, Madipakkam
                     </span>
                     <span className="font-semibold text-teal-700 dark:text-teal-400 whitespace-nowrap shrink-0">
                       Open in Google Maps
@@ -509,8 +509,6 @@ export const PublicHome: React.FC<PublicHomeProps> = ({
             <div className="md:col-span-5 space-y-3">
               <BrandLogo inverted />
               <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-                {CLINIC_INFO.name}
-                <br />
                 {CLINIC_INFO.address}
               </p>
               <a

@@ -657,7 +657,7 @@ export const StaffPortal: React.FC<StaffPortalProps> = ({
             <button
               type="button"
               onClick={onGoPublicSite}
-              className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-lg"
+              className="min-w-0 flex items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-lg"
             >
               <BrandLogo />
             </button>

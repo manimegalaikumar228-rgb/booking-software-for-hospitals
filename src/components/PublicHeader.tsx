@@ -27,7 +27,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0b1120]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
         {/* Zone 1: Brand wordmark */}
         <a
           href="#top"
@@ -36,7 +36,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             window.scrollTo({ top: 0, behavior: 'smooth' });
             setMobileOpen(false);
           }}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-lg"
+          className="min-w-0 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-lg"
           aria-label="Just Smile Dental & ENT Specialities Home"
         >
           <BrandLogo />
@@ -45,7 +45,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         {/* Zone 2: Primary navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
+          className="hidden md:flex items-center gap-4 lg:gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
         >
           <button
             type="button"
